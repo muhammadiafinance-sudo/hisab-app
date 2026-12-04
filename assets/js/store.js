@@ -1,17 +1,15 @@
-// Data layer: one API for three back ends.
-//   "api"      — the madrasha's own PHP server (api/index.php)   ← recommended
-//   "firebase" — Google Firebase, if configured in config.js
-//   "demo"     — browser localStorage only (nothing is shared)
-import { FIREBASE, DEFAULT_SETTINGS, DEMO_DEFAULT_PASSWORD, BACKEND, API_URL } from "./config.js";
+// Data layer: one API for two real back ends (there is no demo/offline mode).
+//   "api"      — the madrasha's own PHP server (api/index.php), used on PHP hosting
+//   "firebase" — Google Firebase (config.js), used where PHP is not available (e.g. GitHub Pages)
+// If neither is reachable, MODE is "none" and every call fails with a clear message.
+import { FIREBASE, DEFAULT_SETTINGS, BACKEND, API_URL } from "./config.js";
 
 const FB_VER = "10.14.1";
-const LS_KEY = "siam_db_v1";
 const fbConfigured = !Object.values(FIREBASE).some(v => !v || String(v).includes("YOUR_"));
 
-export let MODE = "demo";
+export let MODE = "none";
 async function detect() {
-  if (BACKEND === "demo") return MODE = "demo";
-  if (BACKEND === "firebase") return MODE = "firebase";
+  if (BACKEND === "firebase") return MODE = fbConfigured ? "firebase" : "none";
   if (BACKEND === "auto" || BACKEND === "php") {
     try {
       const ctl = new AbortController(); const t = setTimeout(() => ctl.abort(), 5000);
@@ -22,8 +20,9 @@ async function detect() {
     } catch { /* not a PHP host (e.g. GitHub Pages) */ }
     if (BACKEND === "php") console.warn("PHP backend not reachable at", API_URL);
   }
-  return MODE = fbConfigured ? "firebase" : "demo";
+  return MODE = fbConfigured ? "firebase" : "none";
 }
+const noBackend = () => new Error("সার্ভারের সাথে সংযোগ নেই। নিজস্ব সার্ভার (PHP) বা Firebase কনফিগারেশন ঠিক আছে কিনা দেখুন।");
 /** Resolves once the back end is known. Every function below awaits it. */
 export const ready = detect();
 
@@ -55,39 +54,6 @@ function fb() {
   return fbPromise;
 }
 
-// ---------------------------------------------------------------- Local (demo)
-function loadLocal() {
-  try { return JSON.parse(localStorage.getItem(LS_KEY)) || null; } catch { return null; }
-}
-function saveLocal(db) {
-  try { localStorage.setItem(LS_KEY, JSON.stringify(db)); }
-  catch (e) { throw new Error("ব্রাউজারের স্টোরেজ পূর্ণ। বড় ছবি মুছে ফেলুন বা নিজস্ব সার্ভার ব্যবহার করুন।"); }
-}
-let local = null;
-function L() {
-  if (!local) { local = loadLocal(); if (!local) { local = seed(); saveLocal(local); } }
-  return local;
-}
-function seed() {
-  const now = Date.now(), day = 86400000;
-  const db = { notices: {}, events: {}, results: {}, settings: {}, teachers: {}, gallery: {}, downloads: {}, routines: {}, admissions: {}, students: {}, messages: {} };
-  const n = (id, title, category, body, ago, pinned = false) =>
-    db.notices[id] = { title, category, body, fileUrl: "", published: true, pinned, createdAt: now - ago * day };
-  n("demo1", "নমুনা নোটিশ: ২০২৭ শিক্ষাবর্ষে ভর্তি চলছে", "ভর্তি", "প্রথম শ্রেণি থেকে আলিম পর্যন্ত সকল শ্রেণিতে ভর্তি চলছে। অনলাইনে আবেদন করুন অথবা অফিসে যোগাযোগ করুন। (এটি ডেমো তথ্য — অ্যাডমিন প্যানেল থেকে মুছে ফেলুন)", 1, true);
-  n("demo2", "নমুনা নোটিশ: বার্ষিক পরীক্ষার সময়সূচি প্রকাশ", "পরীক্ষা", "বার্ষিক পরীক্ষার সময়সূচি ডাউনলোড পাতায় পাওয়া যাবে। (ডেমো তথ্য)", 4);
-  n("demo3", "নমুনা নোটিশ: শীতকালীন ছুটি", "ছুটি", "শীতকালীন ছুটি উপলক্ষে মাদ্রাসা বন্ধ থাকবে। (ডেমো তথ্য)", 9);
-  db.events.demoE1 = { title: "বার্ষিক পরীক্ষা শুরু (নমুনা)", date: new Date(now + 7 * day).toISOString().slice(0, 10), place: "মাদ্রাসা প্রাঙ্গণ", published: true, createdAt: now };
-  db.events.demoE2 = { title: "বার্ষিক ক্রীড়া প্রতিযোগিতা (নমুনা)", date: new Date(now + 30 * day).toISOString().slice(0, 10), place: "মাদ্রাসা মাঠ", published: true, createdAt: now };
-  const subjects = [["কুরআন মাজিদ ও তাজভিদ", 88], ["আকাইদ ও ফিকহ", 79], ["আরবি ১ম পত্র", 74], ["বাংলা", 81], ["ইংরেজি", 66], ["গণিত", 92], ["বিজ্ঞান", 70]];
-  db.results[resultId(new Date().getFullYear(), "বার্ষিক পরীক্ষা", "ষষ্ঠ শ্রেণি", "1")] = {
-    year: new Date().getFullYear(), exam: "বার্ষিক পরীক্ষা", className: "ষষ্ঠ শ্রেণি", group: "", roll: "1",
-    studentName: "নমুনা শিক্ষার্থী (ডেমো)", fatherName: "", subjects: subjects.map(([subject, marks]) => ({ subject, full: 100, marks })),
-    published: true, createdAt: now
-  };
-  return db;
-}
-const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
-
 // ---------------------------------------------------------------- Public API
 export function resultId(year, exam, className, roll) {
   return [year, exam, className, String(roll).trim()].join("_").replace(/[\/\s]+/g, "-");
@@ -106,11 +72,7 @@ export async function list(col, opt = {}) {
     for (const [k, v] of Object.entries(opt.where || {})) cons.push(fs.where(k, "==", v));
     const snap = await fs.getDocs(cons.length ? fs.query(fs.collection(D, col), ...cons) : fs.collection(D, col));
     out = snap.docs.map(d => ({ id: d.id, ...d.data() }));
-  } else {
-    out = Object.entries(L()[col] || {}).map(([id, d]) => ({ id, ...d }));
-    if (opt.publicOnly) out = out.filter(x => x.published === true);
-    for (const [k, v] of Object.entries(opt.where || {})) out = out.filter(x => x[k] === v);
-  }
+  } else throw noBackend();
   return out.sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
 }
 
@@ -124,8 +86,7 @@ export async function get(col, id) {
       return s.exists() ? { id: s.id, ...s.data() } : null;
     } catch (e) { if (e.code === "permission-denied") return null; throw e; }
   }
-  const d = (L()[col] || {})[id];
-  return d ? { id, ...d } : null;
+  throw noBackend();
 }
 
 export async function set(col, id, data, merge = false) {
@@ -136,9 +97,7 @@ export async function set(col, id, data, merge = false) {
     await fs.setDoc(fs.doc(D, col, id), data, { merge });
     return id;
   }
-  const db = L(); db[col] = db[col] || {};
-  db[col][id] = merge ? { ...(db[col][id] || {}), ...data } : data;
-  saveLocal(db); return id;
+  throw noBackend();
 }
 
 export async function add(col, data) {
@@ -149,7 +108,7 @@ export async function add(col, data) {
     const { fs, D } = await fb();
     return (await fs.addDoc(fs.collection(D, col), data)).id;
   }
-  return set(col, uid(), data);
+  throw noBackend();
 }
 
 export async function update(col, id, data) {
@@ -159,8 +118,7 @@ export async function update(col, id, data) {
     const { fs, D } = await fb();
     await fs.updateDoc(fs.doc(D, col, id), data); return;
   }
-  const db = L(); if (!db[col]?.[id]) throw new Error("Record not found");
-  db[col][id] = { ...db[col][id], ...data }; saveLocal(db);
+  throw noBackend();
 }
 
 export async function remove(col, id) {
@@ -170,7 +128,7 @@ export async function remove(col, id) {
     const { fs, D } = await fb();
     await fs.deleteDoc(fs.doc(D, col, id)); return;
   }
-  const db = L(); delete db[col]?.[id]; saveLocal(db);
+  throw noBackend();
 }
 
 /** Write many docs at once: items = [{col,id,data}] */
@@ -189,9 +147,7 @@ export async function batchSet(items) {
     }
     return;
   }
-  const db = L();
-  items.forEach(it => { db[it.col] = db[it.col] || {}; db[it.col][it.id] = it.data; });
-  saveLocal(db);
+  throw noBackend();
 }
 
 // ---------------------------------------------------------------- Settings
@@ -235,8 +191,8 @@ function dataUrlToBlob(u) {
 
 /** Upload a file (admin) → URL. Large photos are shrunk before upload. */
 /** Upload a confidential document (admin only). Returns a reference, not a public link:
- *  own server → "private:<name>" (served only to admins), Firebase → "fbprivate:<path>",
- *  demo → data URL kept in this browser. Open it with openPrivate(ref). */
+ *  own server → "private:<name>" (served only to admins), Firebase → "fbprivate:<path>".
+ *  Open it with openPrivate(ref). */
 export async function uploadPrivate(file) {
   await ready;
   if (file.size > 15 * 1024 * 1024) throw new Error("ফাইল ১৫ MB-এর বেশি");
@@ -254,12 +210,18 @@ export async function uploadPrivate(file) {
   if (MODE === "firebase") {
     const { st, S } = await fb();
     const path = `private/staff/${Date.now()}_${file.name.replace(/[^\w.\-]+/g, "_")}`;
-    await st.uploadBytes(st.ref(S, path), file, { contentType: file.type });
+    try { await st.uploadBytes(st.ref(S, path), file, { contentType: file.type }); } catch (e) { throw storageError(e); }
     return "fbprivate:" + path;
   }
-  if (file.size > 1.5 * 1024 * 1024 && !file.type.startsWith("image/")) throw new Error("ডেমো মোডে ১.৫ MB-এর বড় ফাইল রাখা যায় না।");
-  if (file.type.startsWith("image/")) return imageToDataUrl(file, 1400, 0.8);
-  return new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(r.result); r.onerror = rej; r.readAsDataURL(file); });
+  throw noBackend();
+}
+/** Readable message when Firebase Storage is not set up (it needs the Blaze plan) or rules block it. */
+function storageError(e) {
+  const c = e?.code || "";
+  if (c === "storage/unauthorized") return new Error("ফাইল রাখার অনুমতি নেই — Firebase Storage-এর Rules ঠিক আছে কিনা দেখুন।");
+  if (c === "storage/unknown" || c === "storage/bucket-not-found" || c === "storage/project-not-found" || c === "storage/retry-limit-exceeded")
+    return new Error("Firebase Storage চালু নেই, তাই ফাইল আপলোড হচ্ছে না। ফাইলটি Google Drive-এ রেখে লিংক দিন, অথবা Firebase-এ Storage চালু করুন।");
+  return e;
 }
 /** Open a confidential document in a new tab (admin only). */
 export async function openPrivate(ref) {
@@ -305,21 +267,16 @@ export async function upload(file, folder = "files") {
   if (MODE === "firebase") {
     const { st, S } = await fb();
     const r = st.ref(S, `public/${folder}/${Date.now()}_${file.name.replace(/[^\w.\-]+/g, "_")}`);
-    await st.uploadBytes(r, file, { contentType: file.type });
+    // shrink big photos before upload (same as on the own server)
+    const blob = isImg && file.size > 600 * 1024 ? dataUrlToBlob(await imageToDataUrl(file, 1600, 0.82)) : file;
+    try { await st.uploadBytes(r, blob, { contentType: blob.type || file.type }); } catch (e) { throw storageError(e); }
     return st.getDownloadURL(r);
   }
-  if (file.type.startsWith("image/")) return imageToDataUrl(file, 1000, 0.75);
-  if (file.size > 1.5 * 1024 * 1024) throw new Error("ডেমো মোডে ১.৫ MB-এর বড় ফাইল রাখা যায় না। ফাইলটি Google Drive-এ রেখে লিংক দিন।");
-  return new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(r.result); r.onerror = rej; r.readAsDataURL(file); });
+  throw noBackend();
 }
 
 // ---------------------------------------------------------------- Auth
-const DEMO_SESSION = "siam_admin_session";
-async function sha(t) {
-  const b = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(t));
-  return [...new Uint8Array(b)].map(x => x.toString(16).padStart(2, "0")).join("");
-}
-/** user: username (own server), email (Firebase) or ignored (demo) */
+/** user: username (own server) or email (Firebase) */
 export async function login(user, password) {
   await ready;
   if (MODE === "api") { const r = await api("login", { username: user, password }); csrf = r.csrf; return; }
@@ -328,9 +285,7 @@ export async function login(user, password) {
     await auth.signInWithEmailAndPassword(A, user, password);
     return;
   }
-  const stored = localStorage.getItem("siam_admin_pw") || await sha(DEMO_DEFAULT_PASSWORD);
-  if (await sha(password) !== stored) throw new Error("পাসওয়ার্ড সঠিক নয়");
-  sessionStorage.setItem(DEMO_SESSION, "1");
+  throw noBackend();
 }
 /** First-run: create the first admin account on the own server. */
 export async function setupAdmin(username, password, name) {
@@ -340,13 +295,7 @@ export async function setupAdmin(username, password, name) {
 export async function changePassword(current, pw) {
   await ready;
   if (MODE === "api") return api("changePassword", { current, password: pw });
-  if (MODE === "demo") {
-    const stored = localStorage.getItem("siam_admin_pw") || await sha(DEMO_DEFAULT_PASSWORD);
-    if (await sha(current) !== stored) throw new Error("বর্তমান পাসওয়ার্ড ভুল");
-    if (pw.length < 6) throw new Error("পাসওয়ার্ড কমপক্ষে ৬ অক্ষরের হতে হবে");
-    localStorage.setItem("siam_admin_pw", await sha(pw));
-    return;
-  }
+  if (MODE !== "firebase") throw noBackend();
   // Firebase: confirm the current password, then set the new one.
   if (pw.length < 8) throw new Error("পাসওয়ার্ড কমপক্ষে ৮ অক্ষরের হতে হবে");
   const { auth, A } = await fb();
@@ -366,7 +315,6 @@ export async function logout() {
   await ready;
   if (MODE === "api") { await api("logout").catch(() => { }); csrf = null; location.reload(); return; }
   if (MODE === "firebase") { const { auth, A } = await fb(); await auth.signOut(A); return; }
-  sessionStorage.removeItem(DEMO_SESSION); location.reload();
 }
 /** cb(user|null, info). user = {email, uid, name, isAdmin}; info.needsSetup on own server */
 export async function onAuth(cb) {
@@ -388,7 +336,7 @@ export async function onAuth(cb) {
     });
     return;
   }
-  cb(sessionStorage.getItem(DEMO_SESSION) ? { email: "demo-admin", uid: "demo", isAdmin: true } : null, {});
+  throw noBackend();
 }
 export async function sendReset(email) {
   await ready;
@@ -404,7 +352,7 @@ export const users = {
   resetPassword: (id, password) => api("resetUserPassword", { id, password })
 };
 
-// ---------------------------------------------------------------- Backup (all modes)
+// ---------------------------------------------------------------- Backup
 export const COLLECTIONS = ["notices", "events", "results", "admissions", "students", "teachers", "gallery", "downloads", "routines", "messages", "settings", "staffRecords"];
 export async function exportAll() {
   await ready;
@@ -419,4 +367,3 @@ export async function importAll(data) {
   settingsCache = null;
   return items.length;
 }
-export function resetDemo() { localStorage.removeItem(LS_KEY); local = null; }

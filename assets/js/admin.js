@@ -6,7 +6,7 @@ import { openStaffForm, printStaffForms, exportStaffCSV, staffProgress, STAFF_DO
 
 let STAFF = {}; // teacherId → private staff record (admin only)
 const loadStaff = async () => { STAFF = Object.fromEntries((await store.list("staffRecords")).map(r => [r.teacherId || r.id, r])); };
-import { DEFAULT_SETTINGS, DEMO_DEFAULT_PASSWORD } from "./config.js";
+import { DEFAULT_SETTINGS } from "./config.js";
 
 let S = null, USER = null;
 const view = () => $("#view");
@@ -18,21 +18,19 @@ const STATUS = { Pending: ["অপেক্ষমাণ", "warn"], Approved: ["�
 const statusBadge = s => { const x = STATUS[s] || [s, "warn"]; return `<span class="badge ${x[1]}">${x[0]}</span>`; };
 
 // ===================================================================== Auth
-const MODE_LABEL = { api: "লাইভ (নিজস্ব সার্ভার)", firebase: "লাইভ (Firebase)", demo: "ডেমো মোড" };
+const MODE_LABEL = { api: "নিজস্ব সার্ভার", firebase: "Firebase", none: "সংযোগ নেই" };
 (async function boot() {
   hydrateIcons();
   await store.ready;
   const lf = $("#loginForm"), userInput = lf.elements.user;
   $("#modeNote").innerHTML = {
-    demo: `<b>ডেমো মোড:</b> সার্ভার সংযুক্ত নয়, তাই তথ্য শুধু এই ব্রাউজারে থাকবে। পাসওয়ার্ড <code>${DEMO_DEFAULT_PASSWORD}</code> — লগইনের পর সেটিংস থেকে পরিবর্তন করুন।`,
-    api: `নিজস্ব সার্ভারে সংযুক্ত। আপনার অ্যাডমিন ইউজারনেম ও পাসওয়ার্ড দিন।`,
-    firebase: `Firebase Authentication-এ তৈরি করা অ্যাডমিন ইমেইল ও পাসওয়ার্ড দিয়ে লগইন করুন।`
+    api: `আপনার অ্যাডমিন ইউজারনেম ও পাসওয়ার্ড দিন।`,
+    firebase: `Firebase Authentication-এ তৈরি করা অ্যাডমিন ইমেইল ও পাসওয়ার্ড দিয়ে লগইন করুন।`,
+    none: `<b>সার্ভারের সাথে সংযোগ নেই।</b> PHP হোস্টিং-এ <code>api/</code> ফোল্ডার আছে কিনা, অথবা <code>assets/js/config.js</code>-এ Firebase কনফিগারেশন ঠিক আছে কিনা দেখুন।`
   }[store.MODE];
-  if (store.MODE === "demo") $("#userWrap").hidden = true;
-  else {
-    userInput.required = true;
-    if (store.MODE === "firebase") { $("#userLabel").textContent = "ইমেইল"; userInput.type = "email"; $("#resetBtn").hidden = false; }
-  }
+  if (store.MODE === "none") $("#modeNote").classList.add("err");
+  userInput.required = true;
+  if (store.MODE === "firebase") { $("#userLabel").textContent = "ইমেইল"; userInput.type = "email"; $("#resetBtn").hidden = false; }
   lf.addEventListener("submit", async e => {
     e.preventDefault(); const b = lf.querySelector("[type=submit]");
     b.disabled = true; $("#loginMsg").textContent = "";
@@ -75,7 +73,7 @@ async function onUser(user, info = {}) {
     $("#loginView").hidden = true; $("#setupView").hidden = true; $("#appView").hidden = false;
     $("#userEmail").textContent = user.name || user.email;
     $("#modePill").textContent = MODE_LABEL[store.MODE];
-    $("#modePill").className = "mode-pill " + (store.MODE === "demo" ? "demo" : "firebase");
+    $("#modePill").className = "mode-pill firebase";
     buildNav(); route();
 }
 
@@ -734,7 +732,7 @@ const VIEWS = {
         : ""}
       ${`<section class="panel"><h3>আমার পাসওয়ার্ড পরিবর্তন</h3><form id="pwForm" class="form-grid">
             <label>বর্তমান পাসওয়ার্ড<input type="password" name="current" required autocomplete="current-password"></label>
-            <label>নতুন পাসওয়ার্ড<input type="password" name="pw" required minlength="${store.MODE === "demo" ? 6 : 8}" autocomplete="new-password"></label>
+            <label>নতুন পাসওয়ার্ড<input type="password" name="pw" required minlength="8" autocomplete="new-password"></label>
             <div class="full form-actions"><button class="btn btn-primary">পাসওয়ার্ড পরিবর্তন</button></div></form></section>`}
       ${store.MODE === "api" ? `<section class="panel"><h3>অ্যাডমিন ব্যবহারকারী</h3><p class="muted small">যাঁরা অ্যাডমিন পোর্টালে লগইন করতে পারবেন। প্রত্যেকের আলাদা অ্যাকাউন্ট দিন।</p><div class="table-wrap" id="userTbl"><div class="loading">লোড হচ্ছে…</div></div>
           <h4 style="margin-top:18px">নতুন অ্যাডমিন যোগ করুন</h4><form id="userForm" class="form-grid">
@@ -775,15 +773,14 @@ const VIEWS = {
   async backup() {
     view().innerHTML = `
       <section class="panel"><h3>ব্যাকআপ ডাউনলোড</h3><p>সকল তথ্য (নোটিশ, ফলাফল, শিক্ষার্থী, ভর্তি আবেদন, সেটিংস ইত্যাদি) একটি JSON ফাইলে ডাউনলোড করুন। নিয়মিত ব্যাকআপ রাখুন।</p><button class="btn btn-primary" id="bExp">ব্যাকআপ ডাউনলোড</button></section>
-      <section class="panel"><h3>ব্যাকআপ থেকে পুনরুদ্ধার</h3><p>পূর্বে ডাউনলোড করা ব্যাকআপ ফাইল থেকে তথ্য ফিরিয়ে আনুন। একই আইডির তথ্য প্রতিস্থাপিত হবে। ডেমো মোডের তথ্য Firebase-এ স্থানান্তরের জন্যও এটি ব্যবহার করা যায়।</p><input type="file" id="bFile" accept=".json,application/json"> <button class="btn btn-ghost" id="bImp">পুনরুদ্ধার করুন</button></section>
-      ${store.MODE === "demo" ? `<section class="panel danger"><h3>ডেমো তথ্য মুছে ফেলুন</h3><p>এই ব্রাউজারে সংরক্ষিত সকল ডেমো তথ্য মুছে নতুন করে শুরু করুন।</p><button class="btn btn-danger" id="bReset">সব মুছে ফেলুন</button></section>` : ""}`;
+      <section class="panel"><h3>ব্যাকআপ থেকে পুনরুদ্ধার</h3><p>পূর্বে ডাউনলোড করা ব্যাকআপ ফাইল থেকে তথ্য ফিরিয়ে আনুন। একই আইডির তথ্য প্রতিস্থাপিত হবে। Firebase থেকে নিজস্ব সার্ভারে (PHP হোস্টিং) তথ্য স্থানান্তরের জন্যও এটি ব্যবহার করা যায়।</p><input type="file" id="bFile" accept=".json,application/json"> <button class="btn btn-ghost" id="bImp">পুনরুদ্ধার করুন</button></section>
+`;
     $("#bExp").onclick = async () => { const d = await store.exportAll(); downloadFile(`madrasha-backup-${new Date().toISOString().slice(0, 10)}.json`, JSON.stringify(d, null, 1), "application/json"); };
     $("#bImp").onclick = async () => {
       const f = $("#bFile").files[0]; if (!f) return toast("ফাইল বাছাই করুন", "err");
       if (!confirm("ব্যাকআপ থেকে তথ্য পুনরুদ্ধার করবেন?")) return;
       try { const n = await store.importAll(JSON.parse(await f.text())); toast(`${bnNum(n)}টি রেকর্ড পুনরুদ্ধার হয়েছে`); } catch (err) { toast("ব্যর্থ: " + err.message, "err"); }
     };
-    $("#bReset")?.addEventListener("click", () => { if (confirm("সত্যিই সব ডেমো তথ্য মুছে ফেলবেন?")) { store.resetDemo(); localStorage.setItem("siam_db_v1", JSON.stringify({})); toast("মুছে ফেলা হয়েছে"); setTimeout(() => location.reload(), 600); } });
   }
 };
 
