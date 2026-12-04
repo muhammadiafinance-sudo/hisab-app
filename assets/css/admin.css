@@ -188,3 +188,25 @@ code { padding: 1px 6px; font-family: var(--mono); font-size: .85em; background:
 .doc-btns { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 14px 0 4px; }
 .stipend-class { margin: 0 0 22px; }
 .stipend-class h3 { margin: 0 0 8px; font-size: 1.05rem; color: var(--brand-dark); }
+/* Students: class-wise tables and profile */
+.avatar.sq { border-radius: 6px; }
+.table .avatar.sq { width: 44px; height: 44px; }
+.class-block { margin: 0 0 24px; }
+.class-block h3 { margin: 0 0 8px; font-size: 1.05rem; color: var(--brand-dark); }
+.stu-table th.sl, .stu-table td.sl { width: 52px; text-align: center; color: var(--muted); font-variant-numeric: tabular-nums; }
+.stu-name { font-weight: 600; color: var(--text); text-align: left; padding: 0; }
+.stu-name:hover { color: var(--brand); }
+.stu-head { display: flex; align-items: center; gap: 18px; margin-bottom: 16px; }
+.avatar.lg-sq { width: 112px; height: 112px; flex: none; border-radius: 8px; border: 1px solid var(--line); font-size: 2rem; }
+.stu-head .modal-title { margin: 0; }
+.stu-head p { margin: 2px 0; }
+.stu-tags { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px !important; }
+.stu-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 0 20px; }
+.stu-profile h4 { margin: 16px 0 0; font-size: .95rem; color: var(--brand-dark); }
+.doc-list { display: grid; gap: 8px; margin-top: 10px; }
+.doc-line { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 8px 12px; border: 1px solid var(--line); border-radius: var(--r); }
+.doc-line > span:first-child { display: inline-flex; align-items: center; gap: 8px; margin-right: auto; }
+.file-btn { position: relative; overflow: hidden; }
+.file-btn input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
+@media (max-width: 760px) { .stu-grid { grid-template-columns: 1fr; } .stu-head { flex-direction: column; text-align: center; } .stu-tags { justify-content: center; } }
+.stu-tags .badge { background: var(--subtle); border-color: var(--line); color: var(--text); }
