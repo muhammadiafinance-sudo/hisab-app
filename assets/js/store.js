@@ -285,7 +285,13 @@ export async function uploadAdmissionDoc(admId, kind, file) {
     if (!j.ok) throw new Error(j.error || "ফাইল আপলোড ব্যর্থ");
     return j.data;
   }
-  if (MODE === "firebase") {
+  if (MODE === "firebase") return fsDocUpload(`${admId}_${kind}`, file);
+  throw noBackend();
+}
+/** Firebase: keep a document as an admin-only Firestore record (no Cloud Storage needed). */
+async function fsDocUpload(id, file) {
+  const isPdf = file.type === "application/pdf";
+  {
     let data;
     if (isPdf) {
       if (file.size > PDF_MAX_FS) throw new Error("PDF ফাইলটি ৭০০ KB-এর বেশি। কাগজটির ছবি তুলে JPG দিন, অথবা ছোট PDF দিন।");
@@ -294,10 +300,17 @@ export async function uploadAdmissionDoc(admId, kind, file) {
       data = await imageToDataUrl(file, 1600, 0.82);
       if (data.length > 900000) data = await imageToDataUrl(file, 1200, 0.7);
     }
-    const { fs, D } = await fb(), id = `${admId}_${kind}`;
+    const { fs, D } = await fb();
     await fs.setDoc(fs.doc(D, "admissionFiles", id), { data, name: file.name.slice(0, 150), type: isPdf ? "application/pdf" : "image/jpeg", createdAt: Date.now() });
     return "fsfile:admissionFiles/" + id;
   }
+}
+/** Admin: attach a document (birth certificate, NID copy…) to a student record. */
+export async function uploadStudentDoc(studentKey, kind, file) {
+  await ready;
+  if (!ADM_DOC_TYPES.includes(file.type)) throw new Error("শুধু ছবি (JPG/PNG) অথবা PDF ফাইল দিন");
+  if (MODE === "api") return uploadPrivate(file);
+  if (MODE === "firebase") return fsDocUpload(`STU-${studentKey}_${kind}_${Date.now().toString(36)}`, file);
   throw noBackend();
 }
 /** The public part of an application, used for status tracking by tracking ID. */
