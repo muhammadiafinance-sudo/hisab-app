@@ -279,7 +279,7 @@ if ($a === 'admupload') {
     if (rate_limited('admfile', 30, 3600)) fail('অনেকবার চেষ্টা করা হয়েছে। এক ঘণ্টা পরে আবার চেষ্টা করুন।', 429);
     $f = $_FILES['file'] ?? null;
     if (!$f || !is_array($f) || ($f['error'] ?? 1) !== UPLOAD_ERR_OK) fail('ফাইল আপলোড হয়নি');
-    if ($f['size'] > 5 * 1024 * 1024) fail('ফাইল ৫ MB-এর বেশি', 413);
+    if ($f['size'] > 500 * 1024) fail('ফাইল ৫০০ KB-এর বেশি', 413);
     $ext = strtolower(pathinfo((string) $f['name'], PATHINFO_EXTENSION));
     if ($ext === 'jpeg') $ext = 'jpg';
     if (!in_array($ext, ['jpg', 'png', 'webp', 'pdf'], true)) fail('শুধু ছবি (JPG/PNG) অথবা PDF ফাইল দিন');
@@ -395,7 +395,7 @@ switch ($a) {
         if (!hash_equals((string) ($_SESSION['csrf'] ?? ''), (string) $t)) fail('Invalid CSRF token', 403);
         $f = $_FILES['file'] ?? null;
         if (!$f || !is_array($f) || ($f['error'] ?? 1) !== UPLOAD_ERR_OK) fail('ফাইল আপলোড হয়নি (সার্ভারের আপলোড সীমা দেখুন)');
-        if ($f['size'] > $CFG['max_upload_mb'] * 1024 * 1024) fail("ফাইল {$CFG['max_upload_mb']} MB-এর বেশি", 413);
+        if ($f['size'] > 500 * 1024) fail('ফাইল ৫০০ KB-এর বেশি', 413);  // photos are compressed under 100 KB in the browser
         $ext = strtolower(pathinfo((string) $f['name'], PATHINFO_EXTENSION));
         if (!in_array($ext, $CFG['allowed_ext'], true)) fail('এই ধরনের ফাইল অনুমোদিত নয়');
         if (in_array($ext, ['jpg', 'jpeg', 'png', 'webp', 'gif'], true) && @getimagesize($f['tmp_name']) === false) fail('ছবিটি সঠিক নয়');

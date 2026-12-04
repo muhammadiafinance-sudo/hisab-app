@@ -300,7 +300,7 @@ const pages = {
     E.photo.addEventListener("change", async () => {
       const file = E.photo.files[0]; if (!file) return;
       if (!file.type.startsWith("image/")) { toast("শুধু ছবি (JPG/PNG) দিন", "err"); E.photo.value = ""; return; }
-      photo = await store.imageToDataUrl(file, 360, 0.75);
+      photo = await store.compressImage(file, 360);
       $("#photoPrev").innerHTML = `<img src="${photo}" alt="">`; $("#photoPrev").classList.add("has");
       $(".adm-photo .file-btn span").textContent = tr("ছবি পরিবর্তন করুন");
     });
@@ -312,8 +312,9 @@ const pages = {
       input.addEventListener("change", () => {
         const file = input.files[0];
         box.classList.remove("done"); $(".doc-thumb", box)?.remove();
-        if (!file) { txt.textContent = tr("ছবি (JPG/PNG) অথবা PDF বাছাই করুন"); return; }
-        if (!store.ADM_DOC_TYPES.includes(file.type)) { toast("শুধু ছবি (JPG/PNG) অথবা PDF ফাইল দিন", "err"); input.value = ""; txt.textContent = tr("ছবি (JPG/PNG) অথবা PDF বাছাই করুন"); return; }
+        if (!file) { txt.textContent = tr("ছবি (JPG/PNG) অথবা PDF (সর্বোচ্চ ৫০০ KB) বাছাই করুন"); return; }
+        if (!store.ADM_DOC_TYPES.includes(file.type)) { toast("শুধু ছবি (JPG/PNG) অথবা PDF ফাইল দিন", "err"); input.value = ""; txt.textContent = tr("ছবি (JPG/PNG) অথবা PDF (সর্বোচ্চ ৫০০ KB) বাছাই করুন"); return; }
+        if (file.type === "application/pdf" && file.size > store.FILE_MAX) { toast("PDF ফাইলটি ৫০০ KB-এর বেশি। ছোট PDF দিন অথবা কাগজটির ছবি তুলে JPG দিন।", "err"); input.value = ""; txt.textContent = tr("ছবি (JPG/PNG) অথবা PDF (সর্বোচ্চ ৫০০ KB) বাছাই করুন"); return; }
         box.classList.add("done");
         txt.textContent = `${file.name} · ${file.size > 1048576 ? (file.size / 1048576).toFixed(1) + " MB" : Math.max(1, Math.round(file.size / 1024)) + " KB"}`;
         if (file.type.startsWith("image/")) { const img = document.createElement("img"); img.className = "doc-thumb"; img.alt = ""; img.src = URL.createObjectURL(file); $(".doc-drop", box).appendChild(img); }

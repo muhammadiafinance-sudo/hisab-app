@@ -223,6 +223,27 @@ export function imageToDataUrl(file, max = 900, quality = 0.78) {
     r.readAsDataURL(file);
   });
 }
+// Size limits for everything that is uploaded.
+export const IMG_MAX = 100 * 1024;    // every photo / scan is compressed to under 100 KB
+export const FILE_MAX = 500 * 1024;   // PDF / Word / other attachments must be under 500 KB
+const kb = n => Math.ceil(n / 1024) + " KB";
+const dataUrlBytes = u => Math.floor((u.length - u.indexOf(",") - 1) * 3 / 4);
+/** Shrink a photo until the JPEG is under IMG_MAX: lower the quality first, then the size. */
+export async function compressImage(file, max = 1280) {
+  let data = "";
+  for (let dim = max; dim >= 160; dim = Math.round(dim * 0.8)) {
+    for (const q of [0.82, 0.72, 0.62, 0.52]) {
+      data = await imageToDataUrl(file, dim, q);
+      if (dataUrlBytes(data) <= IMG_MAX) return data;
+    }
+  }
+  return data;
+}
+/** Attachments (non-image files) must be under FILE_MAX. */
+function checkFileSize(file) {
+  if (file.size > FILE_MAX) throw new Error(`ফাইলটি ${kb(file.size)} — ৫০০ KB-এর বেশি ফাইল দেওয়া যাবে না। ফাইলটি ছোট করে (compress করে) আবার দিন।`);
+}
+const jpgName = f => f.name.replace(/\.\w+$/, "") + ".jpg";
 function dataUrlToBlob(u) {
   const [h, b] = u.split(","), bin = atob(b), a = new Uint8Array(bin.length);
   for (let i = 0; i < bin.length; i++) a[i] = bin.charCodeAt(i);
@@ -235,11 +256,11 @@ function dataUrlToBlob(u) {
  *  Open it with openPrivate(ref). */
 export async function uploadPrivate(file) {
   await ready;
-  if (file.size > 15 * 1024 * 1024) throw new Error("ফাইল ১৫ MB-এর বেশি");
+  const isImg = /^image\/(jpeg|png|webp)$/.test(file.type);
+  if (!isImg) checkFileSize(file);
   if (MODE === "api") {
     const fd = new FormData();
-    const isImg = /^image\/(jpeg|png|webp)$/.test(file.type);
-    if (isImg && file.size > 900 * 1024) fd.append("file", dataUrlToBlob(await imageToDataUrl(file, 2000, 0.85)), file.name.replace(/\.\w+$/, "") + ".jpg");
+    if (isImg) fd.append("file", dataUrlToBlob(await compressImage(file, 1600)), jpgName(file));
     else fd.append("file", file);
     fd.append("private", "1");
     const r = await fetch(API_URL + "?a=upload", { method: "POST", body: fd, credentials: "same-origin", headers: csrf ? { "X-CSRF-Token": csrf } : {} });
@@ -275,16 +296,15 @@ function storageError(e) {
 // an admin-only Firestore record ("fsfile:admissionFiles/<id>"), which works on the
 // free Firebase plan (no Cloud Storage needed).
 export const ADM_DOC_TYPES = ["image/jpeg", "image/png", "image/webp", "application/pdf"];
-const PDF_MAX_FS = 700 * 1024;  // a Firestore record holds at most ~1 MB
 export async function uploadAdmissionDoc(admId, kind, file) {
   await ready;
   if (!ADM_DOC_TYPES.includes(file.type)) throw new Error("শুধু ছবি (JPG/PNG) অথবা PDF ফাইল দিন");
   const isPdf = file.type === "application/pdf";
+  if (isPdf) checkFileSize(file);
   if (MODE === "api") {
-    if (file.size > 5 * 1024 * 1024 && isPdf) throw new Error("PDF ফাইল ৫ MB-এর বেশি");
     const fd = new FormData();
-    if (!isPdf && file.size > 700 * 1024) fd.append("file", dataUrlToBlob(await imageToDataUrl(file, 1800, 0.85)), kind + ".jpg");
-    else fd.append("file", file, kind + (isPdf ? ".pdf" : "." + (file.type.split("/")[1] === "jpeg" ? "jpg" : file.type.split("/")[1])));
+    if (!isPdf) fd.append("file", dataUrlToBlob(await compressImage(file, 1600)), kind + ".jpg");
+    else fd.append("file", file, kind + ".pdf");
     fd.append("kind", kind);
     const r = await fetch(API_URL + "?a=admupload", { method: "POST", body: fd, credentials: "same-origin" });
     let j; try { j = await r.json(); } catch { throw new Error("ফাইল আপলোড ব্যর্থ (" + r.status + ")"); }
@@ -300,11 +320,10 @@ async function fsDocUpload(id, file) {
   {
     let data;
     if (isPdf) {
-      if (file.size > PDF_MAX_FS) throw new Error("PDF ফাইলটি ৭০০ KB-এর বেশি। কাগজটির ছবি তুলে JPG দিন, অথবা ছোট PDF দিন।");
+      checkFileSize(file);
       data = await new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(r.result); r.onerror = rej; r.readAsDataURL(file); });
     } else {
-      data = await imageToDataUrl(file, 1600, 0.82);
-      if (data.length > 900000) data = await imageToDataUrl(file, 1200, 0.7);
+      data = await compressImage(file, 1600);
     }
     const { fs, D } = await fb();
     await fs.setDoc(fs.doc(D, "admissionFiles", id), { data, name: file.name.slice(0, 150), type: isPdf ? "application/pdf" : "image/jpeg", createdAt: Date.now() });
@@ -402,9 +421,11 @@ export async function privateImageSrc(ref) {
 export async function upload(file, folder = "files") {
   await ready;
   const isImg = /^image\/(jpeg|png|webp)$/.test(file.type);
+  const maxDim = folder === "students" || folder === "people" ? 480 : folder === "settings" ? 1600 : 1280;
+  if (!isImg) checkFileSize(file);
   if (MODE === "api") {
     const fd = new FormData();
-    if (isImg && file.size > 600 * 1024) fd.append("file", dataUrlToBlob(await imageToDataUrl(file, 1600, 0.82)), file.name.replace(/\.\w+$/, "") + ".jpg");
+    if (isImg) fd.append("file", dataUrlToBlob(await compressImage(file, maxDim)), jpgName(file));
     else fd.append("file", file);
     fd.append("folder", folder);
     const r = await fetch(API_URL + "?a=upload", { method: "POST", body: fd, credentials: "same-origin", headers: csrf ? { "X-CSRF-Token": csrf } : {} });
@@ -415,12 +436,7 @@ export async function upload(file, folder = "files") {
   if (MODE === "firebase") {
     // Photos are kept inside the record itself as a compressed image, so they work on the
     // free Firebase plan (Cloud Storage needs the paid Blaze plan).
-    if (isImg) {
-      const [max, q] = folder === "students" || folder === "people" ? [480, 0.8] : folder === "settings" ? [1600, 0.8] : [1280, 0.78];
-      let data = await imageToDataUrl(file, max, q);
-      if (data.length > 700000) data = await imageToDataUrl(file, Math.round(max * 0.75), 0.7);
-      return data;
-    }
+    if (isImg) return compressImage(file, maxDim);
     // Other files (PDF, Word, Excel…): kept in Firestore in pieces and opened through
     // file.html, so attachments also work without Cloud Storage.
     return uploadPublicFile(file);
@@ -428,11 +444,10 @@ export async function upload(file, folder = "files") {
   throw noBackend();
 }
 const CHUNK = 540 * 1024;           // raw bytes per piece (≈720 KB as text, under Firestore's 1 MB)
-const PUBLIC_FILE_MAX = 10 * 1024 * 1024;
 const bytesToB64 = u8 => { let s = ""; for (let i = 0; i < u8.length; i += 0x8000) s += String.fromCharCode.apply(null, u8.subarray(i, i + 0x8000)); return btoa(s); };
 /** Firebase: a public attachment stored as file record + pieces; returns a link to file.html. */
 async function uploadPublicFile(file) {
-  if (file.size > PUBLIC_FILE_MAX) throw new Error("ফাইল ১০ MB-এর বেশি। ছোট ফাইল দিন অথবা Google Drive-এর লিংক দিন।");
+  checkFileSize(file);
   const { fs, D } = await fb();
   const bytes = new Uint8Array(await file.arrayBuffer());
   const id = Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
