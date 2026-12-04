@@ -12,13 +12,15 @@ export const BACKEND = "auto";
 // Address of the PHP backend, relative to the website pages.
 export const API_URL = "api/index.php";
 
+// Firebase project "madrasha-81b58". These values are public by design (they
+// identify the project); access is controlled by firestore.rules / storage.rules.
 export const FIREBASE = {
-  apiKey: "YOUR_API_KEY",
-  authDomain: "YOUR_PROJECT_ID.firebaseapp.com",
-  projectId: "YOUR_PROJECT_ID",
-  storageBucket: "YOUR_PROJECT_ID.appspot.com",
-  messagingSenderId: "YOUR_MESSAGING_SENDER_ID",
-  appId: "YOUR_APP_ID"
+  apiKey: "AIzaSyADDFLzWlMWJZ3iUvbGRMYWkT7TRbwQ_Bk",
+  authDomain: "madrasha-81b58.firebaseapp.com",
+  projectId: "madrasha-81b58",
+  storageBucket: "madrasha-81b58.firebasestorage.app",
+  messagingSenderId: "603518665821",
+  appId: "1:603518665821:web:aef234e3a5ea4b775479b4"
 };
 
 // Default site information. Everything here can be changed later from
