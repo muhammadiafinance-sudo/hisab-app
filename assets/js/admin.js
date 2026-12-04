@@ -730,10 +730,11 @@ const VIEWS = {
       <section class="panel"><h3>শ্রেণিভিত্তিক বিষয়সমূহ</h3><p class="muted small">বিষয়, বিষয় কোড, পূর্ণমান ও পাস নম্বর এখন আলাদা পাতায়: <a class="link" href="#subjects">বিষয় ও নম্বর ${icon("arrowRight", "sm")}</a></p></section>
       <div class="sticky-save"><button class="btn btn-primary btn-lg" type="submit">${icon("check")}সেটিংস সংরক্ষণ করুন</button></div></form>
       ${store.MODE === "firebase"
-        ? `<section class="panel"><h3>অ্যাডমিন অ্যাকাউন্ট</h3><p>পাসওয়ার্ড পরিবর্তন বা নতুন অ্যাডমিন যোগ করতে Firebase Console → Authentication ব্যবহার করুন। নতুন অ্যাডমিনের UID দিয়ে Firestore-এ <code>users/{UID}</code> ডকুমেন্টে <code>role: "admin"</code> যোগ করুন।</p></section>`
-        : `<section class="panel"><h3>আমার পাসওয়ার্ড পরিবর্তন</h3><form id="pwForm" class="form-grid">
+        ? `<section class="panel"><h3>অ্যাডমিন অ্যাকাউন্ট</h3><p>লগইন: <b>${esc(USER.email)}</b>। নতুন অ্যাডমিন যোগ করতে Firebase Console → Authentication → Add user, তারপর তার UID দিয়ে Firestore-এ <code>users/{UID}</code> ডকুমেন্টে <code>role: "admin"</code> যোগ করুন।</p></section>`
+        : ""}
+      ${`<section class="panel"><h3>আমার পাসওয়ার্ড পরিবর্তন</h3><form id="pwForm" class="form-grid">
             <label>বর্তমান পাসওয়ার্ড<input type="password" name="current" required autocomplete="current-password"></label>
-            <label>নতুন পাসওয়ার্ড<input type="password" name="pw" required minlength="${store.MODE === "api" ? 8 : 6}" autocomplete="new-password"></label>
+            <label>নতুন পাসওয়ার্ড<input type="password" name="pw" required minlength="${store.MODE === "demo" ? 6 : 8}" autocomplete="new-password"></label>
             <div class="full form-actions"><button class="btn btn-primary">পাসওয়ার্ড পরিবর্তন</button></div></form></section>`}
       ${store.MODE === "api" ? `<section class="panel"><h3>অ্যাডমিন ব্যবহারকারী</h3><p class="muted small">যাঁরা অ্যাডমিন পোর্টালে লগইন করতে পারবেন। প্রত্যেকের আলাদা অ্যাকাউন্ট দিন।</p><div class="table-wrap" id="userTbl"><div class="loading">লোড হচ্ছে…</div></div>
           <h4 style="margin-top:18px">নতুন অ্যাডমিন যোগ করুন</h4><form id="userForm" class="form-grid">
