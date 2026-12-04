@@ -1,5 +1,5 @@
 // Admin portal
-import { $, $$, esc, safeUrl, bnNum, fmtDate, CLASSES, GROUPS, EXAMS, NOTICE_CATS, DEFAULT_SUBJECTS, subjectsFor, normSubject, defaultPass, computeResult, toast, modal, avatar, downloadFile, toCSV, parseCSV, LOGO_SVG, icon, hydrateIcons } from "./common.js";
+import { $, $$, esc, safeUrl, bnNum, fmtDate, CLASSES, GROUPS, EXAMS, NOTICE_CATS, DEFAULT_SUBJECTS, subjectsFor, normSubject, defaultPass, computeResult, toast, modal, avatar, downloadFile, toCSV, parseCSV, LOGO_SVG, icon, hydrateIcons, BANKS, RELATIONS, onStipend } from "./common.js";
 import * as store from "./store.js";
 import { screenSheet, printSheets } from "./marksheet.js";
 import { openStaffForm, printStaffForms, exportStaffCSV, staffProgress, STAFF_DOCS } from "./staff.js";
@@ -15,6 +15,13 @@ const YEARS = (() => { const y = new Date().getFullYear() + 1; return Array.from
 const confirmDel = (what = "এই রেকর্ড") => confirm(`${what} স্থায়ীভাবে মুছে ফেলতে চান?`);
 const yesNo = v => v ? `<span class="badge ok">প্রকাশিত</span>` : `<span class="badge warn">খসড়া</span>`;
 const STATUS = { Pending: ["অপেক্ষমাণ", "warn"], Approved: ["অনুমোদিত", "ok"], Admitted: ["ভর্তি সম্পন্ন", "ok"], Rejected: ["বাতিল", "no"] };
+// Documents sent with an online application (admin-only files).
+const ADM_DOCS = [["birthCertFile", "জন্ম নিবন্ধন সনদ"], ["fatherNidFile", "পিতার NID"], ["motherNidFile", "মাতার NID"]];
+/** Bank / mobile banking name of a stipend account ("অন্যান্য" → the name typed in). */
+const bankName = x => x?.stipendBank === "অন্যান্য" ? (x.stipendBankOther || "অন্যান্য") : (x?.stipendBank || "");
+/** Who holds the account: the student, or the relation chosen on the form. */
+const holderRelation = x => x?.stipendOwn === "1" || x?.stipendRelation === "শিক্ষার্থী নিজে" ? "শিক্ষার্থী নিজে" : (x?.stipendRelation || "");
+const BANK_OPTIONS = ["", ...Object.values(BANKS).flat()];
 const statusBadge = s => { const x = STATUS[s] || [s, "warn"]; return `<span class="badge ${x[1]}">${x[0]}</span>`; };
 
 // ===================================================================== Auth
@@ -97,6 +104,7 @@ const SECTIONS = [
   ["subjects", "book", "বিষয় ও নম্বর"],
   ["admissions", "inbox", "ভর্তি আবেদন"],
   ["students", "cap", "শিক্ষার্থী"],
+  ["stipend", "wallet", "উপবৃত্তি"],
   ["teachers", "users", "শিক্ষক ও কমিটি"],
   ["events", "calendar", "অনুষ্ঠান / ক্যালেন্ডার"],
   ["routines", "clock", "রুটিন"],
@@ -140,7 +148,8 @@ function fieldHtml(f, rec) {
   switch (f.type) {
     case "textarea": return `<label class="${cls}">${lab}<textarea name="${f.name}" rows="${f.rows || 4}" ${req}>${esc(val)}</textarea>${help}</label>`;
     case "select": {
-      const opts = typeof f.options === "function" ? f.options() : f.options;
+      let opts = typeof f.options === "function" ? f.options() : f.options;
+      if (val !== "" && val != null && !opts.some(o => String(Array.isArray(o) ? o[0] : o) === String(val))) opts = [...opts, [val, val]];  // keep a saved value that is not in the list
       return `<label class="${cls}">${lab}<select name="${f.name}" ${req}>${opts.map(o => { const [ov, ol] = Array.isArray(o) ? o : [o, o]; return `<option value="${esc(ov)}" ${String(ov) === String(val) ? "selected" : ""}>${esc(ol)}</option>`; }).join("")}</select>${help}</label>`;
     }
     case "checkbox": return `<label class="check ${cls}"><input type="checkbox" name="${f.name}" ${val === true || val === "true" ? "checked" : ""}> ${esc(f.label)}</label>`;
@@ -288,10 +297,19 @@ const RES = {
       { name: "motherName", label: "মাতার নাম" },
       { name: "guardianPhone", label: "অভিভাবকের মোবাইল", type: "tel" },
       { name: "status", label: "অবস্থা", type: "select", options: ["অধ্যয়নরত", "ছাড়পত্র নিয়েছে", "উত্তীর্ণ"] },
-      { name: "address", label: "ঠিকানা", type: "textarea", rows: 2, full: true },
+      { name: "birthReg", label: "জন্ম নিবন্ধন নম্বর", attrs: 'inputmode="numeric" maxlength="17"' },
+      { name: "fatherNid", label: "পিতার NID নম্বর", attrs: 'inputmode="numeric" maxlength="17"' },
+      { name: "motherNid", label: "মাতার NID নম্বর", attrs: 'inputmode="numeric" maxlength="17"' },
+      { name: "address", label: "বর্তমান ঠিকানা", type: "textarea", rows: 2, full: true },
+      { name: "permanentAddress", label: "স্থায়ী ঠিকানা", type: "textarea", rows: 2, full: true },
+      { name: "stipend", label: "উপবৃত্তি পাচ্ছে", type: "checkbox", full: true },
+      { name: "stipendBank", label: "উপবৃত্তি: ব্যাংক / মোবাইল ব্যাংকিং", type: "select", options: () => BANK_OPTIONS.map(b => [b, b || "—"]) },
+      { name: "stipendAccountNo", label: "উপবৃত্তি: হিসাব নম্বর", attrs: 'inputmode="numeric" maxlength="30"' },
+      { name: "stipendAccountName", label: "উপবৃত্তি: হিসাবধারীর নাম" },
+      { name: "stipendRelation", label: "হিসাবধারী", type: "select", options: ["", "শিক্ষার্থী নিজে", ...RELATIONS] },
       { name: "photoUrl", label: "ছবি", type: "file", accept: "image/*", full: true }
     ],
-    cols: [["", x => avatar(x.photoUrl, x.name)], ["রোল", x => esc(bnNum(x.roll))], ["নাম", x => `<b>${esc(x.name)}</b><br><small class="muted">${esc(x.studentId || "")}</small>`], ["শ্রেণি", x => esc(x.className) + (x.group ? ` <small>(${esc(x.group)})</small>` : "")], ["অভিভাবক", x => esc(x.fatherName || "") + `<br><small>${esc(x.guardianPhone || "")}</small>`], ["অবস্থা", x => esc(x.status || "অধ্যয়নরত")]],
+    cols: [["", x => avatar(x.photoUrl, x.name)], ["রোল", x => esc(bnNum(x.roll))], ["নাম", x => `<b>${esc(x.name)}</b><br><small class="muted">${esc(x.studentId || "")}</small>`], ["শ্রেণি", x => esc(x.className) + (x.group ? ` <small>(${esc(x.group)})</small>` : "")], ["অভিভাবক", x => esc(x.fatherName || "") + `<br><small>${esc(x.guardianPhone || "")}</small>`], ["অবস্থা", x => esc(x.status || "অধ্যয়নরত") + (onStipend(x) ? ` <span class="badge ok">উপবৃত্তি</span>` : "")]],
     filter: { name: "className", label: "শ্রেণি", options: [["", "সকল শ্রেণি"], ...CLASS_NAMES] },
     sort: (a, b) => CLASS_NAMES.indexOf(a.className) - CLASS_NAMES.indexOf(b.className) || (Number(a.roll) || 0) - (Number(b.roll) || 0),
     search: x => [x.name, x.nameEn, x.roll, x.studentId, x.fatherName, x.guardianPhone].join(" "),
@@ -400,7 +418,8 @@ function editRecord(key, rec, done) {
 }
 
 // ===================================================================== Students CSV / ID cards
-const STUDENT_CSV = ["roll", "name", "nameEn", "className", "group", "session", "studentId", "gender", "dob", "blood", "fatherName", "motherName", "guardianPhone", "address", "status"];
+const STUDENT_CSV = ["roll", "name", "nameEn", "className", "group", "session", "studentId", "gender", "dob", "blood", "fatherName", "motherName", "guardianPhone", "address", "status",
+  "birthReg", "fatherNid", "motherNid", "permanentAddress", "stipend", "stipendBank", "stipendAccountNo", "stipendAccountName", "stipendRelation"];
 function importStudents(done) {
   const m = modal(`<h2 class="modal-title">শিক্ষার্থী CSV আমদানি</h2>
     <p>Excel-এ তালিকা তৈরি করে <b>CSV (UTF-8)</b> হিসেবে সেভ করুন। প্রথম সারিতে কলামের নাম থাকবে: <code>${STUDENT_CSV.join(", ")}</code>। <code>name</code>, <code>roll</code> ও <code>className</code> আবশ্যক। className হবে: ${CLASS_NAMES.join(", ")}।</p>
@@ -528,6 +547,7 @@ const VIEWS = {
   // ----------------------------------------------------------------- Admissions
   async admissions() {
     let all = await store.list("admissions");
+    store.syncAdmissionStatus(all).catch(e => console.warn("status sync", e));
     const sessions = [...new Set(all.map(a => a.session).filter(Boolean))].sort().reverse();
     view().innerHTML = `
       <div class="toolbar">
@@ -546,26 +566,77 @@ const VIEWS = {
       $("#tbl").innerHTML = f.length ? `<table class="table"><thead><tr><th></th><th>ট্র্যাকিং আইডি</th><th>শিক্ষার্থী</th><th>শ্রেণি</th><th>মোবাইল</th><th>তারিখ</th><th>অবস্থা</th><th class="act"></th></tr></thead><tbody>${f.map(a => `<tr><td>${avatar(a.photo, a.studentNameBn || a.studentName)}</td><td><code>${esc(a.id)}</code></td><td><b>${esc(a.studentNameBn)}</b><br><small class="muted">${esc(a.studentName)}</small></td><td>${esc(a.className)}${a.group ? `<br><small>${esc(a.group)}</small>` : ""}</td><td><a href="tel:${esc(a.guardianPhone)}">${esc(a.guardianPhone)}</a></td><td>${fmtDate(a.createdAt)}</td><td>${statusBadge(a.status)}</td><td class="act"><button class="btn btn-sm btn-primary" data-open="${esc(a.id)}">দেখুন</button></td></tr>`).join("")}</tbody></table>` : `<div class="empty">কোনো আবেদন পাওয়া যায়নি।</div>`;
     };
     ["#q", "#fStatus", "#fClass", "#fSession"].forEach(s => $(s).addEventListener("input", draw)); draw();
-    $("#aExp").onclick = () => downloadFile(`admissions-${Date.now()}.csv`, toCSV(filtered(), [["trackingId", a => a.id], ["status", a => a.status], ["session", a => a.session], ["className", a => a.className], ["group", a => a.group], ["studentNameBn", a => a.studentNameBn], ["studentName", a => a.studentName], ["dob", a => a.dob], ["birthReg", a => a.birthReg], ["gender", a => a.gender], ["fatherName", a => a.fatherName], ["motherName", a => a.motherName], ["guardianPhone", a => a.guardianPhone], ["address", a => a.address], ["prevInstitution", a => a.prevInstitution], ["prevResult", a => a.prevResult], ["date", a => new Date(a.createdAt).toISOString().slice(0, 10)]]), "text/csv");
+    $("#aExp").onclick = () => downloadFile(`admissions-${Date.now()}.csv`, toCSV(filtered(), [["trackingId", a => a.id], ["status", a => a.status], ["session", a => a.session], ["className", a => a.className], ["group", a => a.group], ["studentNameBn", a => a.studentNameBn], ["studentName", a => a.studentName], ["dob", a => a.dob], ["birthReg", a => a.birthReg], ["gender", a => a.gender], ["fatherName", a => a.fatherName], ["motherName", a => a.motherName], ["guardianPhone", a => a.guardianPhone], ["fatherNid", a => a.fatherNid], ["motherNid", a => a.motherNid], ["address", a => a.address], ["permanentAddress", a => a.permanentAddress],
+      ["preDivision", a => a.preDivision], ["preDistrict", a => a.preDistrict], ["preUpazila", a => a.preUpazila === "অন্যান্য" ? a.preUpazilaOther : a.preUpazila], ["prePostOffice", a => a.prePostOffice], ["prePostCode", a => a.prePostCode], ["preVillage", a => a.preVillage],
+      ["stipend", a => onStipend(a) ? "হ্যাঁ" : ""], ["stipendBank", a => bankName(a)], ["stipendAccountNo", a => a.stipendAccountNo], ["stipendAccountName", a => a.stipendAccountName], ["stipendRelation", a => holderRelation(a)],
+      ["prevInstitution", a => a.prevInstitution], ["prevResult", a => a.prevResult], ["date", a => new Date(a.createdAt).toISOString().slice(0, 10)]]), "text/csv");
     $("#tbl").addEventListener("click", e => {
       const b = e.target.closest("[data-open]"); if (!b) return;
       const a = all.find(x => x.id === b.dataset.open);
       const row = (k, v) => v ? `<tr><th>${k}</th><td>${esc(v)}</td></tr>` : "";
       const m = modal(`<div class="adm-view"><div>${avatar(a.photo, a.studentNameBn, "avatar xl")}</div><div><h2 class="modal-title">${esc(a.studentNameBn)}</h2><p><code>${esc(a.id)}</code> ${statusBadge(a.status)}</p></div></div>
-        <table class="table kv">${row("Student name", a.studentName)}${row("শ্রেণি", a.className + (a.group ? ` (${a.group})` : ""))}${row("শিক্ষাবর্ষ", a.session)}${row("জন্ম তারিখ", a.dob)}${row("জন্ম নিবন্ধন", a.birthReg)}${row("লিঙ্গ", a.gender)}${row("রক্তের গ্রুপ", a.blood)}${row("পিতা", a.fatherName)}${row("মাতা", a.motherName)}${row("মোবাইল", a.guardianPhone)}${row("অভিভাবকের পেশা", a.guardianJob)}${row("বর্তমান ঠিকানা", a.address)}${row("স্থায়ী ঠিকানা", a.permanentAddress)}${row("পূর্ববর্তী প্রতিষ্ঠান", a.prevInstitution)}${row("সর্বশেষ ফলাফল", a.prevResult)}${row("অন্যান্য", a.notes)}${row("আবেদনের তারিখ", fmtDate(a.createdAt))}</table>
+        <table class="table kv">${row("Student name", a.studentName)}${row("শ্রেণি", a.className + (a.group ? ` (${a.group})` : ""))}${row("শিক্ষাবর্ষ", a.session)}${row("জন্ম তারিখ", a.dob)}${row("জন্ম নিবন্ধন", a.birthReg)}${row("লিঙ্গ", a.gender)}${row("রক্তের গ্রুপ", a.blood)}${row("পিতা", a.fatherName)}${row("পিতার NID", a.fatherNid)}${row("মাতা", a.motherName)}${row("মাতার NID", a.motherNid)}${row("মোবাইল", a.guardianPhone)}${row("অভিভাবকের পেশা", a.guardianJob)}${row("বর্তমান ঠিকানা", a.address)}${row("স্থায়ী ঠিকানা", a.sameAddress === "1" ? "বর্তমান ঠিকানার মতো" : a.permanentAddress)}${row("উপবৃত্তি", onStipend(a) ? "পাচ্ছে" : "")}${row("ব্যাংক / মোবাইল ব্যাংকিং", bankName(a))}${row("হিসাব নম্বর", a.stipendAccountNo)}${row("হিসাবধারীর নাম", a.stipendAccountName)}${row("হিসাবধারী", a.stipendAccountNo ? holderRelation(a) : "")}${row("পূর্ববর্তী প্রতিষ্ঠান", a.prevInstitution)}${row("সর্বশেষ ফলাফল", a.prevResult)}${row("অন্যান্য", a.notes)}${row("আবেদনের তারিখ", fmtDate(a.createdAt))}</table>
+        <div class="doc-btns"><b>জমা দেওয়া কাগজ:</b> ${ADM_DOCS.map(([k, l]) => a[k] ? `<button type="button" class="btn btn-sm btn-ghost" data-doc="${k}">${icon("file")}${l}</button>` : "").join("") || `<span class="muted">কোনো কাগজ আপলোড করা হয়নি</span>`}</div>
         <form class="form-grid adm-form"><label>অবস্থা<select name="status">${Object.entries(STATUS).map(([k, v]) => `<option value="${k}" ${a.status === k ? "selected" : ""}>${v[0]}</option>`).join("")}</select></label>
         <label>আবেদনকারীর জন্য মন্তব্য<input name="adminNote" value="${esc(a.adminNote || "")}" placeholder="যেমন: ১০ জানুয়ারি সাক্ষাৎকারে আসুন"></label>
         <div class="full form-actions"><button type="button" class="btn btn-danger" data-del>${icon("trash")}মুছুন</button><span class="spacer"></span><button type="button" class="btn btn-ghost" data-stu>${icon("cap")}শিক্ষার্থী তালিকায় যুক্ত করুন</button><button class="btn btn-primary" type="submit">হালনাগাদ করুন</button></div></form>`, { wide: true });
       const f = $("form", m.el);
-      f.addEventListener("submit", async ev => { ev.preventDefault(); await store.update("admissions", a.id, { status: f.status.value, adminNote: f.adminNote.value.trim() }); toast("হালনাগাদ হয়েছে"); m.close(); all = await store.list("admissions"); draw(); refreshBadges(); });
-      $("[data-del]", f).onclick = async () => { if (!confirmDel("এই আবেদন")) return; await store.remove("admissions", a.id); m.close(); all = await store.list("admissions"); draw(); refreshBadges(); };
+      $$("[data-doc]", m.el).forEach(b => b.onclick = () => store.openPrivate(a[b.dataset.doc]).catch(err => toast(err.message, "err")));
+      f.addEventListener("submit", async ev => { ev.preventDefault(); await store.updateAdmission(a.id, { status: f.status.value, adminNote: f.adminNote.value.trim() }, a); toast("হালনাগাদ হয়েছে"); m.close(); all = await store.list("admissions"); draw(); refreshBadges(); });
+      $("[data-del]", f).onclick = async () => { if (!confirmDel("এই আবেদন ও এর কাগজপত্র")) return; await store.removeAdmission(a); m.close(); all = await store.list("admissions"); draw(); refreshBadges(); };
       $("[data-stu]", f).onclick = async () => {
         const roll = prompt("এই শিক্ষার্থীর রোল নম্বর দিন:"); if (!roll) return;
-        const d = RES.students.beforeSave({ name: a.studentNameBn, nameEn: a.studentName, className: a.className, group: a.group || "", roll: roll.trim(), session: a.session || String(new Date().getFullYear()), studentId: "", gender: a.gender === "ছাত্রী" ? "ছাত্রী" : a.gender ? "ছাত্র" : "", dob: a.dob, blood: a.blood, fatherName: a.fatherName, motherName: a.motherName, guardianPhone: a.guardianPhone, address: a.address, photoUrl: a.photo || "", status: "অধ্যয়নরত", admissionId: a.id });
-        await store.add("students", d); await store.update("admissions", a.id, { status: "Admitted" });
+        const d = RES.students.beforeSave({ name: a.studentNameBn, nameEn: a.studentName, className: a.className, group: a.group || "", roll: roll.trim(), session: a.session || String(new Date().getFullYear()), studentId: "", gender: a.gender === "ছাত্রী" ? "ছাত্রী" : a.gender ? "ছাত্র" : "", dob: a.dob, blood: a.blood, fatherName: a.fatherName, motherName: a.motherName, guardianPhone: a.guardianPhone, address: a.address, photoUrl: a.photo || "", status: "অধ্যয়নরত", admissionId: a.id,
+          birthReg: a.birthReg || "", fatherNid: a.fatherNid || "", motherNid: a.motherNid || "", permanentAddress: a.permanentAddress || "",
+          birthCertFile: a.birthCertFile || "", fatherNidFile: a.fatherNidFile || "", motherNidFile: a.motherNidFile || "",
+          stipend: onStipend(a), stipendBank: bankName(a), stipendAccountNo: a.stipendAccountNo || "", stipendAccountName: a.stipendAccountName || "", stipendRelation: a.stipendAccountNo ? holderRelation(a) : "" });
+        await store.add("students", d); await store.updateAdmission(a.id, { status: "Admitted" }, a);
         toast(`শিক্ষার্থী যুক্ত হয়েছে (আইডি: ${d.studentId})`); m.close(); all = await store.list("admissions"); draw(); refreshBadges();
       };
     });
+  },
+
+  // ----------------------------------------------------------------- Stipend list
+  // Students marked "উপবৃত্তি পাচ্ছে" (from the admission form or the student record), class by class.
+  async stipend() {
+    const all = (await store.list("students")).filter(onStipend)
+      .sort((a, b) => CLASS_NAMES.indexOf(a.className) - CLASS_NAMES.indexOf(b.className) || (Number(a.roll) || 0) - (Number(b.roll) || 0));
+    view().innerHTML = `
+      <div class="toolbar">
+        <div class="search">${icon("search")}<input type="search" id="q" placeholder="নাম, রোল বা হিসাব নম্বর…"></div>
+        <select id="fClass"><option value="">সকল শ্রেণি</option>${CLASS_NAMES.map(c => `<option>${c}</option>`).join("")}</select>
+        <span class="spacer"></span>
+        <button class="btn btn-ghost" id="sCsv">${icon("download")}CSV রপ্তানি</button><button class="btn btn-ghost" id="sPrint">${icon("printer")}প্রিন্ট</button>
+      </div>
+      <p class="muted small" id="count"></p><div id="sList"></div>
+      <p class="muted small">কোনো শিক্ষার্থীকে তালিকায় যোগ করতে "শিক্ষার্থী" অংশে তার তথ্য সম্পাদনা করে "উপবৃত্তি পাচ্ছে" চিহ্নিত করুন। অনলাইন আবেদনে উপবৃত্তি চিহ্নিত থাকলে শিক্ষার্থী তালিকায় যুক্ত করার সময় স্বয়ংক্রিয়ভাবে আসে।</p>`;
+    const filtered = () => {
+      const q = $("#q").value.trim().toLowerCase(), c = $("#fClass").value;
+      return all.filter(x => (!c || x.className === c) && (!q || [x.name, x.nameEn, x.roll, x.studentId, x.stipendAccountNo, x.stipendAccountName].join(" ").toLowerCase().includes(q)));
+    };
+    const groups = list => CLASS_NAMES.map(c => [c, list.filter(x => x.className === c)]).filter(([, l]) => l.length);
+    const table = l => `<table class="table"><thead><tr><th>রোল</th><th>শিক্ষার্থী</th><th>পিতা / মোবাইল</th><th>ব্যাংক / মোবাইল ব্যাংকিং</th><th>হিসাব নম্বর</th><th>হিসাবধারী</th></tr></thead><tbody>${l.map(x => `<tr>
+      <td>${esc(bnNum(x.roll || ""))}</td><td><b>${esc(x.name)}</b>${x.group ? ` <small>(${esc(x.group)})</small>` : ""}<br><small class="muted">${esc(x.studentId || "")}</small></td>
+      <td>${esc(x.fatherName || "")}<br><small>${esc(x.guardianPhone || "")}</small></td><td>${esc(x.stipendBank || "—")}</td><td><code>${esc(x.stipendAccountNo || "—")}</code></td>
+      <td>${esc(x.stipendAccountName || "")}${x.stipendRelation ? `<br><small class="muted">${esc(x.stipendRelation)}</small>` : ""}</td></tr>`).join("")}</tbody></table>`;
+    const draw = () => {
+      const f = filtered();
+      $("#count").textContent = `উপবৃত্তিপ্রাপ্ত মোট ${bnNum(f.length)} জন শিক্ষার্থী`;
+      $("#sList").innerHTML = f.length ? groups(f).map(([c, l]) => `<section class="stipend-class"><h3>${esc(c)} <span class="muted">(${bnNum(l.length)} জন)</span></h3><div class="table-wrap">${table(l)}</div></section>`).join("")
+        : `<div class="empty">কোনো উপবৃত্তিপ্রাপ্ত শিক্ষার্থী নেই।</div>`;
+    };
+    $("#q").addEventListener("input", draw); $("#fClass").addEventListener("change", draw); draw();
+    $("#sCsv").onclick = () => downloadFile(`stipend-${Date.now()}.csv`, toCSV(filtered(), [["className", x => x.className], ["group", x => x.group], ["roll", x => x.roll], ["studentId", x => x.studentId], ["name", x => x.name], ["nameEn", x => x.nameEn],
+      ["fatherName", x => x.fatherName], ["motherName", x => x.motherName], ["guardianPhone", x => x.guardianPhone], ["bank", x => x.stipendBank], ["accountNo", x => x.stipendAccountNo], ["accountName", x => x.stipendAccountName], ["relation", x => x.stipendRelation]]), "text/csv");
+    $("#sPrint").onclick = () => {
+      const f = filtered(); if (!f.length) return toast("তালিকা খালি", "err");
+      const w = window.open("", "_blank"); if (!w) return toast("পপ-আপ চালু করুন", "err");
+      w.document.write(`<!doctype html><html lang="bn"><head><meta charset="utf-8"><title>উপবৃত্তি তালিকা</title><style>body{font-family:"Noto Sans","SutonnyOMJ","Noto Serif Bengali",sans-serif;margin:16px;color:#111}h1,h2{text-align:center;margin:2px}h3{margin:18px 0 6px;break-after:avoid}table{width:100%;border-collapse:collapse;font-size:12px}th,td{border:1px solid #999;padding:4px 6px;text-align:left;vertical-align:top}th{background:#eef1f7}tr{break-inside:avoid}small{color:#555}code{font-family:monospace}@page{size:A4 landscape;margin:12mm}</style></head><body>
+        <h1>${esc(S.nameBn)}</h1><h2 style="font-weight:400">উপবৃত্তিপ্রাপ্ত শিক্ষার্থীদের তালিকা</h2><p style="text-align:center">মোট ${bnNum(f.length)} জন · ${fmtDate(Date.now())}</p>
+        ${groups(f).map(([c, l]) => `<h3>${esc(c)} (${bnNum(l.length)} জন)</h3>${table(l)}`).join("")}
+        <script>window.onload=()=>window.print()<\/script></body></html>`);
+      w.document.close();
+    };
   },
 
   // ----------------------------------------------------------------- Messages

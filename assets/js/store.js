@@ -160,18 +160,29 @@ export async function remove(col, id) {
   throw noBackend();
 }
 
-/** Write many docs at once: items = [{col,id,data}] */
+/** Write many docs at once: items = [{col,id,data}]. Split into chunks by count and by
+ *  size (scanned documents can be large), to stay under the server's request limits. */
+function chunks(items, maxN, maxBytes) {
+  const out = []; let cur = [], size = 0;
+  for (const it of items) {
+    const n = JSON.stringify(it).length;
+    if (cur.length && (cur.length >= maxN || size + n > maxBytes)) { out.push(cur); cur = []; size = 0; }
+    cur.push(it); size += n;
+  }
+  if (cur.length) out.push(cur);
+  return out;
+}
 export async function batchSet(items) {
   await ready; clearCache();
   if (MODE === "api") {
-    for (let i = 0; i < items.length; i += 500) await api("batch", { items: items.slice(i, i + 500) });
+    for (const c of chunks(items, 500, 8e6)) await api("batch", { items: c });
     return;
   }
   if (MODE === "firebase") {
     const { fs, D } = await fb();
-    for (let i = 0; i < items.length; i += 400) {
+    for (const c of chunks(items, 400, 8e6)) {
       const b = fs.writeBatch(D);
-      items.slice(i, i + 400).forEach(it => b.set(fs.doc(D, it.col, it.id), it.data));
+      c.forEach(it => b.set(fs.doc(D, it.col, it.id), it.data));
       await b.commit();
     }
     return;
@@ -252,6 +263,89 @@ function storageError(e) {
     return new Error("Firebase Storage চালু নেই, তাই ফাইল আপলোড হচ্ছে না। ফাইলটি Google Drive-এ রেখে লিংক দিন, অথবা Firebase-এ Storage চালু করুন।");
   return e;
 }
+// ---------------------------------------------------------------- Admission documents
+// Birth certificate and parents' NID scans sent with an online application. Only
+// admins can open them: own server → api/data/private ("private:<name>"); Firebase →
+// an admin-only Firestore record ("fsfile:admissionFiles/<id>"), which works on the
+// free Firebase plan (no Cloud Storage needed).
+export const ADM_DOC_TYPES = ["image/jpeg", "image/png", "image/webp", "application/pdf"];
+const PDF_MAX_FS = 700 * 1024;  // a Firestore record holds at most ~1 MB
+export async function uploadAdmissionDoc(admId, kind, file) {
+  await ready;
+  if (!ADM_DOC_TYPES.includes(file.type)) throw new Error("শুধু ছবি (JPG/PNG) অথবা PDF ফাইল দিন");
+  const isPdf = file.type === "application/pdf";
+  if (MODE === "api") {
+    if (file.size > 5 * 1024 * 1024 && isPdf) throw new Error("PDF ফাইল ৫ MB-এর বেশি");
+    const fd = new FormData();
+    if (!isPdf && file.size > 700 * 1024) fd.append("file", dataUrlToBlob(await imageToDataUrl(file, 1800, 0.85)), kind + ".jpg");
+    else fd.append("file", file, kind + (isPdf ? ".pdf" : "." + (file.type.split("/")[1] === "jpeg" ? "jpg" : file.type.split("/")[1])));
+    fd.append("kind", kind);
+    const r = await fetch(API_URL + "?a=admupload", { method: "POST", body: fd, credentials: "same-origin" });
+    let j; try { j = await r.json(); } catch { throw new Error("ফাইল আপলোড ব্যর্থ (" + r.status + ")"); }
+    if (!j.ok) throw new Error(j.error || "ফাইল আপলোড ব্যর্থ");
+    return j.data;
+  }
+  if (MODE === "firebase") {
+    let data;
+    if (isPdf) {
+      if (file.size > PDF_MAX_FS) throw new Error("PDF ফাইলটি ৭০০ KB-এর বেশি। কাগজটির ছবি তুলে JPG দিন, অথবা ছোট PDF দিন।");
+      data = await new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(r.result); r.onerror = rej; r.readAsDataURL(file); });
+    } else {
+      data = await imageToDataUrl(file, 1600, 0.82);
+      if (data.length > 900000) data = await imageToDataUrl(file, 1200, 0.7);
+    }
+    const { fs, D } = await fb(), id = `${admId}_${kind}`;
+    await fs.setDoc(fs.doc(D, "admissionFiles", id), { data, name: file.name.slice(0, 150), type: isPdf ? "application/pdf" : "image/jpeg", createdAt: Date.now() });
+    return "fsfile:admissionFiles/" + id;
+  }
+  throw noBackend();
+}
+/** The public part of an application, used for status tracking by tracking ID. */
+const trackFields = r => ({ studentNameBn: r.studentNameBn || "", studentName: r.studentName || "", className: r.className || "", status: r.status || "Pending", adminNote: r.adminNote || "", createdAt: r.createdAt || Date.now() });
+/** Submit an application. On Firebase the full record is admin-only and a small
+ *  status record (name, class, status) is what the tracking box can read. */
+export async function submitAdmission(id, rec) {
+  await ready;
+  if (MODE === "api") return api("set", { col: "admissions", id, data: rec });
+  if (MODE === "firebase") {
+    const { fs, D } = await fb(), b = fs.writeBatch(D);
+    b.set(fs.doc(D, "admissions", id), rec);
+    b.set(fs.doc(D, "admissionStatus", id), trackFields(rec));
+    await b.commit(); return id;
+  }
+  throw noBackend();
+}
+export async function trackAdmission(id) {
+  await ready;
+  if (MODE === "api") return api("get", { col: "admissions", id });
+  if (MODE === "firebase") return get("admissionStatus", id);
+  throw noBackend();
+}
+/** Admin: change status / note, keeping the tracking record in step. */
+export async function updateAdmission(id, data, rec) {
+  await update("admissions", id, data);
+  if (MODE === "firebase") await set("admissionStatus", id, trackFields({ ...rec, ...data }), true);
+}
+/** Admin: delete an application with its documents and tracking record. */
+export async function removeAdmission(a) {
+  for (const k of ["birthCertFile", "fatherNidFile", "motherNidFile"]) if (a[k]) await removePrivate(a[k]);
+  await remove("admissions", a.id);
+  if (MODE === "firebase") await remove("admissionStatus", a.id).catch(() => { });
+}
+/** Admin: make sure every application has its tracking record (older ones were created without it). */
+export async function syncAdmissionStatus(all) {
+  if (MODE !== "firebase" || !all.length) return;
+  const have = new Set((await list("admissionStatus")).map(x => x.id));
+  const missing = all.filter(a => !have.has(a.id));
+  if (missing.length) await batchSet(missing.map(a => ({ col: "admissionStatus", id: a.id, data: trackFields(a) })));
+}
+async function fsFileDataUrl(ref) {
+  const [col, id] = ref.slice(7).split("/");
+  const d = await get(col, id);
+  if (!d?.data) throw new Error("ফাইল পাওয়া যায়নি");
+  return d.data;
+}
+
 /** Open a confidential document in a new tab (admin only). */
 export async function openPrivate(ref) {
   await ready;
@@ -261,6 +355,10 @@ export async function openPrivate(ref) {
   if (ref.startsWith("private:")) url = API_URL + "?a=file&n=" + encodeURIComponent(ref.slice(8));
   else if (ref.startsWith("fbprivate:")) { const { st, S } = await fb(); url = await st.getDownloadURL(st.ref(S, ref.slice(10))); }
   else if (ref.startsWith("data:")) { url = URL.createObjectURL(dataUrlToBlob(ref)); }
+  else if (ref.startsWith("fsfile:")) {
+    try { url = URL.createObjectURL(dataUrlToBlob(await fsFileDataUrl(ref))); }
+    catch (e) { if (w) w.close(); throw e; }
+  }
   if (w) w.location.href = url; else location.href = url;
 }
 /** Delete a confidential document that is no longer referenced. */
@@ -269,6 +367,7 @@ export async function removePrivate(ref) {
   try {
     if (ref?.startsWith("private:")) await api("removeFile", { n: ref.slice(8) });
     else if (ref?.startsWith("fbprivate:")) { const { st, S } = await fb(); await st.deleteObject(st.ref(S, ref.slice(10))); }
+    else if (ref?.startsWith("fsfile:")) { const [col, id] = ref.slice(7).split("/"); await remove(col, id); }
   } catch (e) { console.warn("Could not delete old file", e); }
 }
 /** Image (e.g. the staff photo) that can be shown inline in the admin panel / print. */
@@ -277,6 +376,7 @@ export async function privateImageSrc(ref) {
   if (ref.startsWith("data:")) return ref;
   if (ref.startsWith("private:")) return API_URL + "?a=file&n=" + encodeURIComponent(ref.slice(8));
   if (ref.startsWith("fbprivate:")) { const { st, S } = await fb(); return st.getDownloadURL(st.ref(S, ref.slice(10))); }
+  if (ref.startsWith("fsfile:")) return fsFileDataUrl(ref);
   return "";
 }
 
@@ -384,7 +484,7 @@ export const users = {
 };
 
 // ---------------------------------------------------------------- Backup
-export const COLLECTIONS = ["notices", "events", "results", "admissions", "students", "teachers", "gallery", "downloads", "routines", "messages", "settings", "staffRecords"];
+export const COLLECTIONS = ["notices", "events", "results", "admissions", "students", "teachers", "gallery", "downloads", "routines", "messages", "settings", "staffRecords", "admissionStatus", "admissionFiles"];
 export async function exportAll() {
   await ready;
   const out = { exportedAt: new Date().toISOString(), mode: MODE };

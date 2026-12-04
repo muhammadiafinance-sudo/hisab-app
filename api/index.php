@@ -10,11 +10,16 @@
 declare(strict_types=1);
 
 const API_VERSION = '1.0';
-const COLLECTIONS = ['notices', 'events', 'results', 'admissions', 'students', 'teachers', 'gallery', 'downloads', 'routines', 'messages', 'settings', 'staffRecords'];
+const COLLECTIONS = ['notices', 'events', 'results', 'admissions', 'students', 'teachers', 'gallery', 'downloads', 'routines', 'messages', 'settings', 'staffRecords', 'admissionStatus', 'admissionFiles'];
 const PRIVATE_DIR = __DIR__ . '/data/private';
 function valid_private_name(string $n): bool { return (bool) preg_match('/^\d{8}_[a-f0-9]{16}\.[a-z0-9]{2,5}$/', $n); }
 const PUBLISHABLE = ['notices', 'events', 'teachers', 'gallery', 'downloads', 'routines'];
-const ADMISSION_FIELDS = ['studentNameBn', 'studentName', 'dob', 'birthReg', 'gender', 'blood', 'className', 'group', 'fatherName', 'motherName', 'guardianPhone', 'guardianJob', 'address', 'permanentAddress', 'prevInstitution', 'prevResult', 'notes', 'photo', 'session'];
+const ADMISSION_FIELDS = ['studentNameBn', 'studentName', 'dob', 'birthReg', 'gender', 'blood', 'className', 'group', 'fatherName', 'motherName', 'guardianPhone', 'guardianJob', 'address', 'permanentAddress', 'prevInstitution', 'prevResult', 'notes', 'photo', 'session',
+    'fatherNid', 'motherNid', 'birthCertFile', 'fatherNidFile', 'motherNidFile',
+    'preDivision', 'preDistrict', 'preUpazila', 'preUpazilaOther', 'prePostOffice', 'prePostCode', 'preVillage', 'sameAddress',
+    'perDivision', 'perDistrict', 'perUpazila', 'perUpazilaOther', 'perPostOffice', 'perPostCode', 'perVillage',
+    'stipend', 'stipendBank', 'stipendBankOther', 'stipendAccountNo', 'stipendAccountName', 'stipendOwn', 'stipendRelation'];
+const ADMISSION_FILES = ['birthCertFile', 'fatherNidFile', 'motherNidFile'];
 const ADMISSION_REQUIRED = ['studentNameBn', 'studentName', 'fatherName', 'motherName', 'className', 'guardianPhone', 'address'];
 
 $CFG = require __DIR__ . '/config.php';
@@ -225,6 +230,13 @@ function public_admission(string $id, array $in): array
     $d = [];
     foreach (ADMISSION_FIELDS as $f) $d[$f] = $f === 'photo' ? '' : clean_str($in[$f] ?? '', 600);
     foreach (ADMISSION_REQUIRED as $f) if ($d[$f] === '') fail('প্রয়োজনীয় তথ্য পূরণ করুন');
+    // Document references must be files this visitor uploaded in this session (see admupload).
+    start_session();
+    $mine = $_SESSION['adm_files'] ?? [];
+    foreach (ADMISSION_FILES as $f) {
+        $n = str_starts_with($d[$f], 'private:') ? substr($d[$f], 8) : '';
+        $d[$f] = ($n !== '' && in_array($n, $mine, true) && valid_private_name($n) && is_file(PRIVATE_DIR . "/$n")) ? "private:$n" : '';
+    }
     $photo = is_string($in['photo'] ?? null) ? $in['photo'] : '';
     if ($photo !== '' && preg_match('#^data:image/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$#', $photo) && strlen($photo) <= 200_000) $d['photo'] = $photo;
     $d += ['status' => 'Pending', 'adminNote' => '', 'createdAt' => now_ms()];
@@ -259,6 +271,29 @@ if ($a === 'file') {
     exit;
 }
 if ($_SERVER['REQUEST_METHOD'] !== 'POST') fail('Method not allowed', 405);
+if ($a === 'admupload') {
+    // Public: a document (birth certificate / parent NID, JPG/PNG or PDF, max 5 MB) sent with
+    // an online application. Stored privately; only admins can open it via ?a=file.
+    $settings = doc_get('settings', 'main') ?? [];
+    if (array_key_exists('admissionOpen', $settings) && $settings['admissionOpen'] === false) fail('অনলাইন ভর্তি আবেদন বর্তমানে বন্ধ', 403);
+    if (rate_limited('admfile', 30, 3600)) fail('অনেকবার চেষ্টা করা হয়েছে। এক ঘণ্টা পরে আবার চেষ্টা করুন।', 429);
+    $f = $_FILES['file'] ?? null;
+    if (!$f || !is_array($f) || ($f['error'] ?? 1) !== UPLOAD_ERR_OK) fail('ফাইল আপলোড হয়নি');
+    if ($f['size'] > 5 * 1024 * 1024) fail('ফাইল ৫ MB-এর বেশি', 413);
+    $ext = strtolower(pathinfo((string) $f['name'], PATHINFO_EXTENSION));
+    if ($ext === 'jpeg') $ext = 'jpg';
+    if (!in_array($ext, ['jpg', 'png', 'webp', 'pdf'], true)) fail('শুধু ছবি (JPG/PNG) অথবা PDF ফাইল দিন');
+    if ($ext === 'pdf') { if (file_get_contents($f['tmp_name'], false, null, 0, 5) !== '%PDF-') fail('PDF ফাইলটি সঠিক নয়'); }
+    elseif (@getimagesize($f['tmp_name']) === false) fail('ছবিটি সঠিক নয়');
+    if (!is_dir(PRIVATE_DIR) && !mkdir(PRIVATE_DIR, 0750, true)) fail('আপলোড ফোল্ডার তৈরি করা যায়নি', 500);
+    $name = date('Ymd') . '_' . bin2hex(random_bytes(8)) . '.' . $ext;
+    if (!move_uploaded_file($f['tmp_name'], PRIVATE_DIR . "/$name")) fail('ফাইল সংরক্ষণ করা যায়নি', 500);
+    @chmod(PRIVATE_DIR . "/$name", 0640);
+    record_attempt('admfile');
+    start_session();
+    $_SESSION['adm_files'] = array_slice(array_merge($_SESSION['adm_files'] ?? [], [$name]), -20);
+    out("private:$name");
+}
 
 switch ($a) {
     // ----------------------------------------------------------------- data
