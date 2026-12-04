@@ -211,14 +211,21 @@ const pages = {
     ["className", "exam", "year", "roll"].forEach(k => qs.get(k) && (f.elements[k].value = qs.get(k)));
     f.addEventListener("submit", async e => {
       e.preventDefault();
-      const out = $("#resultOut"); out.innerHTML = `<div class="loading">অনুসন্ধান করা হচ্ছে…</div>`;
+      const out = $("#resultOut"); out.innerHTML = `<div class="loading">${L("অনুসন্ধান করা হচ্ছে…", "Searching…")}</div>`;
       const roll = f.roll.value.trim().replace(/[০-৯]/g, d => "০১২৩৪৫৬৭৮৯".indexOf(d));
       try {
         const r = await store.get("results", store.resultId(f.year.value, f.exam.value, f.elements.className.value, roll));
         if (!r || !r.published) { out.innerHTML = empty("এই তথ্যের সঙ্গে মিলে এমন কোনো প্রকাশিত ফলাফল পাওয়া যায়নি। শ্রেণি, পরীক্ষা, সাল ও রোল যাচাই করুন।"); return; }
         out.innerHTML = marksheet(r);
         $("[data-print-sheet]", out).onclick = () => printSheets([r], S);
-        out.scrollIntoView({ behavior: "smooth", block: "start" });
+        const link = new URL("results.html", location.href); link.search = new URLSearchParams({ year: r.year, exam: r.exam, className: r.className, roll: r.roll });
+        history.replaceState(null, "", link.pathname + link.search);
+        $("[data-copy-link]", out).onclick = async e => {
+          try { if (navigator.share && matchMedia("(pointer:coarse)").matches) await navigator.share({ title: document.title, url: link.href }); else { await navigator.clipboard.writeText(link.href); toast(L("লিংক কপি হয়েছে", "Link copied")); } }
+          catch (err) { if (err?.name !== "AbortError") prompt(L("লিংকটি কপি করুন:", "Copy this link:"), link.href); }
+        };
+        $("[data-new-search]", out).onclick = () => { out.innerHTML = ""; f.roll.value = ""; f.scrollIntoView({ behavior: "smooth", block: "center" }); setTimeout(() => f.roll.focus({ preventScroll: true }), 350); };
+        requestAnimationFrame(() => out.scrollIntoView({ behavior: "smooth", block: "start" }));
       } catch (err) { out.innerHTML = errBox(err); }
     });
     if (qs.get("roll")) f.requestSubmit();
@@ -483,9 +490,35 @@ function bindGallery(all) {
   });
 }
 
+/** Result view: a summary card, a subject list (easy to read on a phone) and the
+ *  formal sheet (shown on wider screens and used for printing). */
 export function marksheet(r) {
-  return `<div class="ms-wrap">${screenSheet(r, S)}
-    <div class="no-print btn-row ms-actions"><button type="button" class="btn btn-primary btn-lg" data-print-sheet>${icon("printer")}প্রিন্ট করুন (A4, এক পাতা)</button></div></div>`;
+  const c = computeResult(r.subjects);
+  const pct = c.fullTotal ? (c.total / c.fullTotal) * 100 : 0;
+  const chips = [[L("শ্রেণি", "Class"), tr(r.className) + (r.group ? ` (${tr(r.group)})` : "")], [L("রোল", "Roll"), bnNum(r.roll)], [L("পরীক্ষা", "Exam"), tr(r.exam)], [L("সাল", "Year"), bnNum(r.year)]];
+  const stats = [[L("মোট নম্বর", "Total marks"), `${bnNum(c.total)}<small>/${bnNum(c.fullTotal)}</small>`], [L("শতকরা", "Percentage"), bnNum(pct.toFixed(1)) + "%"], [L("লেটার গ্রেড", "Letter grade"), c.grade]];
+  if (r.position) stats.push([L("মেধাস্থান", "Merit position"), bnNum(r.position)]);
+  if (c.failed) stats.push([L("অকৃতকার্য বিষয়", "Failed subjects"), bnNum(c.failed)]);
+  const subj = c.rows.map(s => {
+    const p = s.marks === "AB" ? 0 : Math.max(0, Math.min(100, (s.marks / s.full) * 100));
+    return `<li class="${s.grade === "F" ? "f" : ""}"><div class="rv-sub"><b>${esc(isEn() && s.subjectEn ? s.subjectEn : tr(s.subject))}</b><span>${s.marks === "AB" ? L("অনুপস্থিত", "Absent") : `${bnNum(s.marks)} / ${bnNum(s.full)}`}</span></div>
+      <div class="rv-bar"><i style="width:${p.toFixed(1)}%"></i></div><span class="rv-g">${s.grade}<small>${bnNum(s.gp.toFixed(2))}</small></span></li>`;
+  }).join("");
+  return `<div class="rv" id="resultView">
+    <section class="rv-hero ${c.passed ? "pass" : "fail"}">
+      <div class="rv-gpa" style="--p:${Math.min(100, (c.gpa / 5) * 100).toFixed(1)}"><div><small>${L("জিপিএ", "GPA")}</small><b>${bnNum(c.gpa.toFixed(2))}</b><i>${c.grade}</i></div></div>
+      <div class="rv-who">
+        <span class="rv-status">${icon(c.passed ? "check" : "x", "sm")}${c.passed ? L("উত্তীর্ণ", "Passed") : L("অনুত্তীর্ণ", "Not passed")}</span>
+        <h2>${esc(r.studentName)}</h2>${r.fatherName ? `<p class="rv-father">${L("পিতা", "Father")}: ${esc(r.fatherName)}</p>` : ""}
+        <div class="rv-chips">${chips.map(([k, v]) => `<span><small>${k}</small>${esc(v)}</span>`).join("")}</div>
+      </div>
+    </section>
+    <div class="rv-stats">${stats.map(([k, v]) => `<div><span>${k}</span><b>${v}</b></div>`).join("")}</div>
+    ${r.remarks ? `<p class="rv-remark"><b>${L("মন্তব্য", "Remarks")}:</b> ${esc(r.remarks)}</p>` : ""}
+    <div class="no-print rv-actions"><button type="button" class="btn btn-primary" data-print-sheet>${icon("printer")}${L("মার্কশিট প্রিন্ট / PDF", "Print / PDF marksheet")}</button><button type="button" class="btn btn-ghost" data-copy-link>${icon("link")}${L("লিংক কপি করুন", "Copy link")}</button><button type="button" class="btn btn-ghost" data-new-search>${icon("search")}${L("অন্য ফলাফল দেখুন", "Check another result")}</button></div>
+    <section class="rv-list"><h3>${L("বিষয়ভিত্তিক ফলাফল", "Subject-wise result")}</h3><ul>${subj}</ul></section>
+    <div class="ms-wrap"><h3>${L("মার্কশিট", "Marksheet")}</h3>${screenSheet(r, S)}</div>
+  </div>`;
 }
 
 function printApplication(a) {

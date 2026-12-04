@@ -174,6 +174,7 @@ export const LOGO_SVG = `<svg viewBox="0 0 64 64" aria-hidden="true" class="logo
 
 // ---------------------------------------------------------------- Icons (24px line icons, stroke = currentColor)
 const ICONS = {
+  link: "M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7",
   arrowRight: "M5 12h14M13 6l6 6-6 6", arrowLeft: "M19 12H5M11 6l-6 6 6 6",
   external: "M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5",
   download: "M12 4v11M7 10l5 5 5-5M5 20h14", upload: "M12 16V4M7 9l5-5 5 5M5 20h14",
