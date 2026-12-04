@@ -37,6 +37,11 @@ function renderLayout() {
   $$('[data-s="phone-line"]').forEach(e => e.innerHTML = S.phone ? icon("phone") + esc(S.phone) : "");
   $$('[data-s="email-line"]').forEach(e => e.innerHTML = S.email ? icon("mail") + esc(S.email) : "");
 
+  // Re-check that the menu fits once the real fonts and the madrasha's name are in.
+  const fit = window.__fitNav || (() => { });
+  fit(); document.fonts?.ready.then(fit);
+  let rt; addEventListener("resize", () => { cancelAnimationFrame(rt); rt = requestAnimationFrame(fit); });
+
   const btn = $("#menuBtn"), nav = $("#mainNav");
   btn?.addEventListener("click", () => { const o = nav.classList.toggle("open"); btn.setAttribute("aria-expanded", o); });
   setupLang();

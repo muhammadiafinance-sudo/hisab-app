@@ -653,3 +653,22 @@ a, button, input, select, textarea, label, summary, [role=button] { touch-action
 /* Other browsers: the same slide-up on the content below the header */
 @supports not (view-transition-name: a) { main { animation: vt-in .28s cubic-bezier(.2, .7, .2, 1) both; } }
 @media (prefers-reduced-motion: reduce) { @view-transition { navigation: none; } }
+
+/* Layout width: use more of large screens, with even side padding everywhere */
+.container { width: min(1440px, 100% - 2 * clamp(16px, 3.5vw, 48px)); }
+.container.narrow { width: min(920px, 100% - 2 * clamp(16px, 3.5vw, 48px)); }
+.header-in { gap: 40px; }
+
+/* The menu switches to the menu button whenever it does not fit beside the name
+   (measured in the page, so it works with any font, language or screen size). */
+@media (min-width: 1341px) {
+  html:not(.nav-collapsed) .site-header .brand { flex: none; }
+  html:not(.nav-collapsed) .main-nav { flex: none; }
+  html.nav-collapsed .menu-btn { display: flex; }
+  html.nav-collapsed .main-nav { display: none; position: absolute; inset: 100% 0 auto; flex-direction: column; align-items: stretch; gap: 2px; padding: 10px 20px 20px; background: var(--bg); border-bottom: 1px solid var(--line); box-shadow: var(--shadow-lg); }
+  html.nav-collapsed .main-nav.open { display: flex; }
+  html.nav-collapsed .main-nav a { padding: 13px 16px; font-size: 1.05rem; box-shadow: none; }
+  html.nav-collapsed .main-nav a.active { background: var(--brand-tint); box-shadow: inset 3px 0 0 var(--gold); }
+}
+@media (max-width: 1340px) { html[lang="en"] .main-nav a { padding-inline: 16px; } }
+@media (max-width: 760px) { .principal-photo::before { inset: 12px -10px -12px 12px; } }
