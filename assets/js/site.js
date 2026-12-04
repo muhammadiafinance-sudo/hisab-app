@@ -1,5 +1,5 @@
 // Public website: shared layout + page-specific behaviour.
-import { $, $$, esc, safeUrl, bnNum, fmtDate, CLASSES, GROUPS, EXAMS, NOTICE_CATS, computeResult, toast, modal, avatar, LOGO_SVG, icon, hydrateIcons, monthShort } from "./common.js";
+import { $, $$, esc, safeUrl, bnNum, fmtDate, CLASSES, GROUPS, BANKS, RELATIONS, joinAddress, EXAMS, NOTICE_CATS, computeResult, toast, modal, avatar, LOGO_SVG, icon, hydrateIcons, monthShort } from "./common.js";
 import { initLang, setLang, isEn, translatePage, tr, L } from "./i18n.js";
 import { DEFAULT_SETTINGS, DEFAULT_SETTINGS_EN } from "./config.js";
 import * as store from "./store.js";
@@ -225,34 +225,148 @@ const pages = {
   },
 
   async admission() {
-    const f = $("#admForm");
+    const f = $("#admForm"), E = f.elements;
     $("#admInfo").textContent = S.admissionInfo;
     $("#admSession").textContent = bnNum(S.admissionSession);
     $("#admLast").textContent = S.admissionLastDate ? fmtDate(S.admissionLastDate) : "অফিসে যোগাযোগ করুন";
     $("#admStatusBadge").innerHTML = S.admissionOpen ? `<span class="badge ok">ভর্তি চলছে</span>` : `<span class="badge no">অনলাইন আবেদন বর্তমানে বন্ধ</span>`;
-    f.elements.className.innerHTML = `<option value="">— নির্বাচন করুন —</option>` + CLASSES.map(c => `<option value="${c.name}">${c.name}</option>`).join("");
-    f.group.innerHTML = `<option value="">প্রযোজ্য নয়</option>` + GROUPS.map(g => `<option value="${g}">${g}</option>`).join("");
-    f.elements.className.addEventListener("change", () => { const c = CLASSES.find(c => c.name === f.elements.className.value); $("#groupWrap").hidden = !c?.groups; if (!c?.groups) f.group.value = ""; });
-    if (!S.admissionOpen) { f.querySelectorAll("input,select,textarea,button").forEach(i => i.disabled = true); }
+    const opt = (v, t = v) => `<option value="${esc(v)}">${esc(t)}</option>`;
+    E.className.innerHTML = opt("", "— নির্বাচন করুন —") + CLASSES.map(c => opt(c.name)).join("");
+    E.group.innerHTML = opt("", "প্রযোজ্য নয়") + GROUPS.map(g => opt(g)).join("");
+    E.className.addEventListener("change", () => { const c = CLASSES.find(c => c.name === E.className.value); $("#groupWrap").hidden = !c?.groups; if (!c?.groups) E.group.value = ""; });
+
+    // ---- Address: division → district → upazila (option values stay Bangla in both languages)
+    const { BD_GEO } = await import("./bd-geo.js");
+    const pick = (list, v) => list.find(x => x[0] === v);
+    const nm = x => isEn() ? x[1] : x[0];
+    const OTHER = "অন্যান্য";
+    for (const p of ["pre", "per"]) {
+      const dv = E[p + "Division"], ds = E[p + "District"], up = E[p + "Upazila"], other = $(`[data-addr="${p}"] [data-other]`);
+      dv.innerHTML = opt("", "— বিভাগ —") + BD_GEO.map(d => opt(d[0], nm(d))).join("");
+      const fillDistricts = () => {
+        const d = pick(BD_GEO, dv.value);
+        ds.innerHTML = opt("", "— জেলা —") + (d ? d[2].map(x => opt(x[0], nm(x))).join("") : ""); ds.disabled = !d || dv.disabled;
+        fillUpazilas();
+      };
+      const fillUpazilas = () => {
+        const d = pick(BD_GEO, dv.value), x = d && pick(d[2], ds.value);
+        up.innerHTML = opt("", "— উপজেলা / থানা —") + (x ? x[2].map(u => opt(u[0], nm(u))).join("") + opt(OTHER, L("অন্যান্য (সিটি এলাকা / থানা)", "Other (city area / thana)")) : ""); up.disabled = !x || dv.disabled;
+        toggleOther();
+      };
+      const toggleOther = () => { const on = up.value === OTHER; other.hidden = !on; other.querySelector("input").required = on && !dv.disabled; };
+      dv.addEventListener("change", fillDistricts); ds.addEventListener("change", fillUpazilas); up.addEventListener("change", toggleOther);
+      dv._fill = { fillDistricts, fillUpazilas, toggleOther };
+    }
+    // "Same as present address": copy the present address and lock the permanent one.
+    const FIELDS = ["Division", "District", "Upazila", "UpazilaOther", "PostOffice", "PostCode", "Village"];
+    const syncSame = () => {
+      const same = E.sameAddress.checked, w = $("#perWrap");
+      w.setAttribute("aria-disabled", same);
+      $$("input,select", w).forEach(el => { el.disabled = same; });
+      if (same) {
+        E.perDivision.value = E.preDivision.value; E.perDivision._fill.fillDistricts();
+        E.perDistrict.value = E.preDistrict.value; E.perDivision._fill.fillUpazilas();
+        E.perUpazila.value = E.preUpazila.value; E.perDivision._fill.toggleOther();
+        for (const k of ["UpazilaOther", "PostOffice", "PostCode", "Village"]) E["per" + k].value = E["pre" + k].value;
+        $$("input,select", w).forEach(el => { el.disabled = true; });
+      } else {  // keep the copied values so they can be edited
+        E.perDistrict.disabled = !E.perDivision.value; E.perUpazila.disabled = !E.perDistrict.value;
+        E.perDivision._fill.toggleOther();
+      }
+    };
+    E.sameAddress.addEventListener("change", syncSame);
+    $('[data-addr="pre"]').addEventListener("change", () => E.sameAddress.checked && syncSame());
+    $('[data-addr="pre"]').addEventListener("input", () => E.sameAddress.checked && syncSame());
+
+    // ---- Stipend account
+    E.stipendBank.innerHTML = opt("", "— নির্বাচন করুন —") + Object.entries(BANKS).map(([g, list]) => g === "অন্যান্য" ? opt(list[0]) : `<optgroup label="${esc(L(g, g === "ব্যাংক" ? "Banks" : "Mobile banking"))}">${list.map(b => opt(b)).join("")}</optgroup>`).join("");
+    E.stipendRelation.innerHTML = opt("", "— নির্বাচন করুন —") + RELATIONS.map(r => opt(r)).join("");
+    const syncStipend = () => {
+      const need = E.stipend.checked;
+      $$("[data-stipend]", f).forEach(el => { el.required = need; });
+      $("#bankOtherWrap").hidden = E.stipendBank.value !== "অন্যান্য"; E.stipendBankOther.required = need && !$("#bankOtherWrap").hidden;
+      $("#relationWrap").hidden = E.stipendOwn.checked; E.stipendRelation.required = !E.stipendOwn.checked;
+      if (E.stipendOwn.checked) E.stipendRelation.value = "";
+    };
+    [E.stipend, E.stipendBank, E.stipendOwn].forEach(el => el.addEventListener("change", syncStipend)); syncStipend();
+    // Fill the holder's name from the student's English/Bangla name when the account is the student's own.
+    E.stipendOwn.addEventListener("change", () => { if (E.stipendOwn.checked && !E.stipendAccountName.value) E.stipendAccountName.value = E.studentNameBn.value; });
+
+    // ---- Bangla digits typed into number fields become English digits
+    $$("[data-digits]", f).forEach(el => el.addEventListener("input", () => { const v = toLatin(el.value).replace(/\D/g, ""); if (v !== el.value) el.value = v; }));
+
+    // ---- Photo (top of the form)
     let photo = "";
-    f.photo.addEventListener("change", async () => {
-      const file = f.photo.files[0]; if (!file) return;
-      if (!file.type.startsWith("image/")) { toast("শুধু ছবি (JPG/PNG) দিন", "err"); f.photo.value = ""; return; }
-      photo = await store.imageToDataUrl(file, 300, 0.7);
-      $("#photoPrev").innerHTML = `<img src="${photo}" alt="">`;
+    E.photo.addEventListener("change", async () => {
+      const file = E.photo.files[0]; if (!file) return;
+      if (!file.type.startsWith("image/")) { toast("শুধু ছবি (JPG/PNG) দিন", "err"); E.photo.value = ""; return; }
+      photo = await store.imageToDataUrl(file, 360, 0.75);
+      $("#photoPrev").innerHTML = `<img src="${photo}" alt="">`; $("#photoPrev").classList.add("has");
+      $(".adm-photo .file-btn span").textContent = tr("ছবি পরিবর্তন করুন");
     });
+
+    // ---- Documents: birth certificate and parents' NID (image or PDF)
+    const DOCS = [["birthCertDoc", "birth", "birthCertFile", "জন্ম নিবন্ধন সনদ"], ["fatherNidDoc", "fnid", "fatherNidFile", "পিতার জাতীয় পরিচয়পত্র"], ["motherNidDoc", "mnid", "motherNidFile", "মাতার জাতীয় পরিচয়পত্র"]];
+    for (const [name] of DOCS) {
+      const input = E[name], box = input.closest(".doc-up"), txt = $(".doc-txt", box);
+      input.addEventListener("change", () => {
+        const file = input.files[0];
+        box.classList.remove("done"); $(".doc-thumb", box)?.remove();
+        if (!file) { txt.textContent = tr("ছবি (JPG/PNG) অথবা PDF বাছাই করুন"); return; }
+        if (!store.ADM_DOC_TYPES.includes(file.type)) { toast("শুধু ছবি (JPG/PNG) অথবা PDF ফাইল দিন", "err"); input.value = ""; txt.textContent = tr("ছবি (JPG/PNG) অথবা PDF বাছাই করুন"); return; }
+        box.classList.add("done");
+        txt.textContent = `${file.name} · ${file.size > 1048576 ? (file.size / 1048576).toFixed(1) + " MB" : Math.max(1, Math.round(file.size / 1024)) + " KB"}`;
+        if (file.type.startsWith("image/")) { const img = document.createElement("img"); img.className = "doc-thumb"; img.alt = ""; img.src = URL.createObjectURL(file); $(".doc-drop", box).appendChild(img); }
+      });
+    }
+
+    if (!S.admissionOpen) { f.querySelectorAll("input,select,textarea,button").forEach(i => i.disabled = true); }
+    const bad = (el, msg) => { toast(msg, "err"); el.focus(); el.scrollIntoView?.({ block: "center", behavior: "smooth" }); return false; };
+    const check = () => {
+      // required fields first, top to bottom
+      const first = [...f.elements].find(el => el.willValidate && !el.checkValidity());
+      if (first) { first.reportValidity(); first.scrollIntoView?.({ block: "center", behavior: "smooth" }); return false; }
+      for (const [name, , , label] of DOCS) { const el = E[name]; if (el.closest(".doc-up").dataset.required && !el.files[0]) return bad(el, `${tr(label)} ${tr("আপলোড করুন")}`); }
+      const digits = el => toLatin(el.value).replace(/\D/g, "");
+      if (!/^\d{17}$/.test(digits(E.birthReg))) return bad(E.birthReg, "জন্ম নিবন্ধন নম্বর ১৭ অঙ্কের হতে হবে");
+      for (const el of [E.fatherNid, E.motherNid]) if (el.value && !/^(\d{10}|\d{13}|\d{17})$/.test(digits(el))) return bad(el, "জাতীয় পরিচয়পত্র নম্বর ১০, ১৩ বা ১৭ অঙ্কের হতে হবে");
+      for (const el of [E.prePostCode, E.perPostCode]) if (el.value && !/^\d{4}$/.test(digits(el))) return bad(el, "পোস্ট কোড ৪ অঙ্কের হতে হবে");
+      if (!/^01[3-9]\d{8}$/.test(toLatin(E.guardianPhone.value).replace(/[\s-]/g, "").replace(/^\+?88/, ""))) return bad(E.guardianPhone, "সঠিক মোবাইল নম্বর দিন (০১XXXXXXXXX)");
+      return true;
+    };
     f.addEventListener("submit", async e => {
       e.preventDefault();
-      if (!f.reportValidity()) return;
-      if (!/^01[3-9]\d{8}$/.test(f.guardianPhone.value.replace(/[\s-]/g, "").replace(/^\+?88/, ""))) { toast("সঠিক মোবাইল নম্বর দিন (০১XXXXXXXXX)", "err"); f.guardianPhone.focus(); return; }
-      const btn = f.querySelector("[type=submit]"); btn.disabled = true; btn.textContent = "জমা হচ্ছে…";
-      const data = Object.fromEntries(new FormData(f)); delete data.photo; delete data.agree;
-      Object.keys(data).forEach(k => data[k] = String(data[k]).trim().slice(0, 600));
+      if (E.sameAddress.checked) syncSame();
+      if (!check()) return;
+      const btn = f.querySelector("[type=submit]"); btn.disabled = true;
       const alpha = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789", rnd = crypto.getRandomValues(new Uint8Array(7));
       const id = "SIAM" + String(new Date().getFullYear()).slice(2) + "-" + [...rnd].map(b => alpha[b % alpha.length]).join("");
-      const rec = { ...data, photo, session: String(S.admissionSession), status: "Pending", adminNote: "", createdAt: Date.now() };
       try {
-        await store.set("admissions", id, rec);
+        // 1) documents
+        const files = {};
+        for (const [name, kind, field, label] of DOCS) {
+          const file = E[name].files[0]; if (!file) continue;
+          btn.textContent = `${tr(label)} ${tr("আপলোড হচ্ছে…")}`;
+          try { files[field] = await store.uploadAdmissionDoc(id, kind, file); }
+          catch (err) { err.message = `${tr(label)}: ${err.message}`; throw err; }
+        }
+        // 2) the application (disabled permanent-address fields are copied explicitly)
+        btn.textContent = tr("জমা হচ্ছে…");
+        const same = E.sameAddress.checked;
+        if (same) $$("#perWrap input, #perWrap select").forEach(el => { el.disabled = false; });
+        const data = Object.fromEntries(new FormData(f));
+        if (same) $$("#perWrap input, #perWrap select").forEach(el => { el.disabled = true; });
+        for (const k of ["photo", "agree", "birthCertDoc", "fatherNidDoc", "motherNidDoc"]) delete data[k];
+        Object.keys(data).forEach(k => data[k] = String(data[k]).trim().slice(0, 600));
+        for (const k of ["birthReg", "fatherNid", "motherNid", "prePostCode", "perPostCode"]) data[k] = toLatin(data[k] || "").replace(/\D/g, "");
+        data.sameAddress = same ? "1" : ""; data.stipend = E.stipend.checked ? "1" : ""; data.stipendOwn = E.stipendOwn.checked ? "1" : "";
+        if (data.stipendOwn) data.stipendRelation = "";
+        if (data.stipendBank !== "অন্যান্য") data.stipendBankOther = "";
+        for (const p of ["pre", "per"]) if (data[p + "Upazila"] !== "অন্যান্য") data[p + "UpazilaOther"] = "";
+        data.address = joinAddress(data, "pre");
+        data.permanentAddress = joinAddress(data, "per");
+        const rec = { ...data, ...files, photo, session: String(S.admissionSession), status: "Pending", adminNote: "", createdAt: Date.now() };
+        await store.submitAdmission(id, rec);
         $("#admDone").hidden = false; f.hidden = true;
         $("#admDone").innerHTML = `<div class="success-card"><div class="big-check">${icon("check")}</div><h2>আবেদন সফলভাবে জমা হয়েছে</h2>
           <p>আপনার ট্র্যাকিং আইডি সংরক্ষণ করুন:</p><div class="tracking">${id}</div>
@@ -261,14 +375,18 @@ const pages = {
         $("#printApp").onclick = () => printApplication({ id, ...rec });
         $("#trackId").value = id;
         window.scrollTo({ top: $("#admDone").offsetTop - 120, behavior: "smooth" });
-      } catch (err) { console.error(err); toast("আবেদন জমা হয়নি। আবার চেষ্টা করুন।", "err"); btn.disabled = false; btn.textContent = "আবেদন জমা দিন"; }
+      } catch (err) {
+        console.error(err);
+        toast(err.message && !/permission|insufficient/i.test(err.message) ? err.message : "আবেদন জমা হয়নি। আবার চেষ্টা করুন।", "err");
+        btn.disabled = false; btn.textContent = tr("আবেদন জমা দিন");
+      }
     });
     $("#trackForm").addEventListener("submit", async e => {
       e.preventDefault();
       const out = $("#trackOut"), id = $("#trackId").value.trim().toUpperCase();
       out.innerHTML = `<div class="loading">খোঁজা হচ্ছে…</div>`;
       try {
-        const a = id ? await store.get("admissions", id) : null;
+        const a = id ? await store.trackAdmission(id) : null;
         if (!a) { out.innerHTML = empty("এই ট্র্যাকিং আইডির কোনো আবেদন পাওয়া যায়নি।"); return; }
         const st = { Pending: ["অপেক্ষমাণ", "warn"], Approved: ["অনুমোদিত", "ok"], Rejected: ["বাতিল", "no"], Admitted: ["ভর্তি সম্পন্ন", "ok"] }[a.status] || [a.status, "warn"];
         out.innerHTML = `<div class="track-card"><div><b>${esc(a.studentNameBn || a.studentName)}</b><p class="muted"><span>${esc(a.className)}</span> · ${L("আবেদন", "Applied")}: ${fmtDate(a.createdAt)}</p></div><span class="badge ${st[1]}">${st[0]}</span>${a.adminNote ? `<p class="note">অফিসের মন্তব্য: ${esc(a.adminNote)}</p>` : ""}</div>`;
@@ -377,7 +495,7 @@ function printApplication(a) {
   <style>body{font-family:"Noto Sans","SutonnyOMJ","Noto Serif Bengali",sans-serif;max-width:760px;margin:24px auto;color:#111;padding:0 16px}h1,h2{text-align:center;margin:4px}table{width:100%;border-collapse:collapse;margin-top:16px}th,td{border:1px solid #999;padding:7px 10px;text-align:left;vertical-align:top}th{width:34%;background:#f3f3f3}.top{display:flex;justify-content:space-between;align-items:flex-start;gap:16px}.ph{width:110px;height:130px;border:1px solid #999;object-fit:cover;display:grid;place-items:center;font-size:12px}.sign{display:flex;justify-content:space-between;margin-top:70px}.sign span{border-top:1px solid #333;padding-top:4px}</style></head><body>
   <h1>${esc(S.nameBn)}</h1><h2 style="font-weight:400">${esc(S.nameEn)}</h2><p style="text-align:center">${esc(S.address || "")}</p><hr>
   <div class="top"><div><h2 style="text-align:left">${L(`ভর্তি আবেদন — শিক্ষাবর্ষ ${esc(a.session)}`, `Admission Application — Academic year ${esc(a.session)}`)}</h2><p>${L("ট্র্যাকিং আইডি", "Tracking ID")}: <b>${esc(a.id)}</b><br>${L("তারিখ", "Date")}: ${fmtDate(a.createdAt)}</p></div>${a.photo ? `<img class="ph" src="${a.photo}">` : `<div class="ph">${L("ছবি", "Photo")}</div>`}</div>
-  <table>${row("শিক্ষার্থীর নাম (বাংলা)", a.studentNameBn)}${row("Student name (English)", a.studentName)}${row("জন্ম তারিখ", a.dob)}${row("জন্ম নিবন্ধন নম্বর", a.birthReg)}${row("লিঙ্গ", a.gender)}${row("রক্তের গ্রুপ", a.blood)}${row("ভর্তিচ্ছু শ্রেণি", a.className)}${row("বিভাগ", a.group)}${row("পিতার নাম", a.fatherName)}${row("মাতার নাম", a.motherName)}${row("অভিভাবকের মোবাইল", a.guardianPhone)}${row("বর্তমান ঠিকানা", a.address)}${row("স্থায়ী ঠিকানা", a.permanentAddress)}${row(L("পূর্ববর্তী প্রতিষ্ঠান", "Previous institution"), a.prevInstitution)}${row(L("সর্বশেষ ফলাফল", "Last result"), a.prevResult)}${row("অন্যান্য তথ্য", a.notes)}</table>
+  <table>${row("শিক্ষার্থীর নাম (বাংলা)", a.studentNameBn)}${row("Student name (English)", a.studentName)}${row("জন্ম তারিখ", a.dob)}${row("জন্ম নিবন্ধন নম্বর", a.birthReg)}${row("লিঙ্গ", a.gender)}${row("রক্তের গ্রুপ", a.blood)}${row("ভর্তিচ্ছু শ্রেণি", a.className)}${row("বিভাগ", a.group)}${row("পিতার নাম", a.fatherName)}${row("পিতার জাতীয় পরিচয়পত্র নম্বর", a.fatherNid)}${row("মাতার নাম", a.motherName)}${row("মাতার জাতীয় পরিচয়পত্র নম্বর", a.motherNid)}${row("অভিভাবকের মোবাইল", a.guardianPhone)}${row("বর্তমান ঠিকানা", a.address)}${row("স্থায়ী ঠিকানা", a.permanentAddress)}${row(L("পূর্ববর্তী প্রতিষ্ঠান", "Previous institution"), a.prevInstitution)}${row(L("সর্বশেষ ফলাফল", "Last result"), a.prevResult)}${row("অন্যান্য তথ্য", a.notes)}${row("উপবৃত্তি", a.stipend === "1" ? "পাচ্ছে" : "")}${row("ব্যাংক / মোবাইল ব্যাংকিং", a.stipendBank === "অন্যান্য" ? a.stipendBankOther : a.stipendBank)}${row("হিসাব নম্বর", a.stipendAccountNo)}${row("হিসাবধারীর নাম", a.stipendAccountName)}${row("হিসাবধারীর সম্পর্ক", a.stipendAccountNo ? (a.stipendOwn === "1" ? "শিক্ষার্থী নিজে" : a.stipendRelation) : "")}${row("জমা দেওয়া কাগজ", [a.birthCertFile && "জন্ম নিবন্ধন সনদ", a.fatherNidFile && "পিতার জাতীয় পরিচয়পত্র", a.motherNidFile && "মাতার জাতীয় পরিচয়পত্র"].filter(Boolean).map(tr).join(", "))}</table>
   <div class="sign"><span>${L("অভিভাবকের স্বাক্ষর", "Guardian's signature")}</span><span>${L("গ্রহণকারীর স্বাক্ষর", "Received by")}</span><span>${L("অধ্যক্ষের স্বাক্ষর", "Principal's signature")}</span></div>
   <script>window.onload=()=>document.fonts.ready.then(()=>window.print())<\/script></body></html>`);
   w.document.close();

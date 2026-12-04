@@ -84,6 +84,9 @@ python3 -m http.server 8000  # PHP ছাড়া — Firebase ব্যবহ�
 2. **Authentication → Email/Password** চালু করে অ্যাডমিন ইউজার তৈরি করুন; তার **UID** কপি করুন।
 3. **Firestore Database** তৈরি করে Rules-এ `firestore.rules` পেস্ট করে Publish করুন। `users` কালেকশনে Document ID = UID, ফিল্ড `role` = `admin`।
 4. (ঐচ্ছিক) **Storage** চালু করে `storage.rules` Publish করুন।
+
+> `firestore.rules` হালনাগাদ হলে (যেমন ভর্তি ফরমে নতুন তথ্য যোগ হলে) Firebase Console-এ আবার পেস্ট করে Publish করতে হবে।
+> ভর্তি আবেদনের কাগজপত্র (জন্ম নিবন্ধন সনদ, পিতা-মাতার NID) Firebase-এ `admissionFiles` কালেকশনে থাকে (শুধু অ্যাডমিন দেখতে পারেন), তাই Storage ছাড়াই কাজ করে; PDF সর্বোচ্চ ৭০০ KB, ছবি স্বয়ংক্রিয়ভাবে ছোট করা হয়। নিজস্ব সার্ভারে এগুলো `api/data/private`-এ থাকে (সর্বোচ্চ ৫ MB)।
 5. Authentication → Settings → Authorized domains-এ আপনার ডোমেইন যোগ করুন। লগইন হবে ইমেইল ও পাসওয়ার্ড দিয়ে।
 </details>
 

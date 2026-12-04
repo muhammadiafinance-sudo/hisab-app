@@ -681,3 +681,37 @@ a, button, input, select, textarea, label, summary, [role=button] { touch-action
 .site-header { position: sticky; top: 0; z-index: 50; }
 @media (max-width: 1340px) { .main-nav { max-height: calc(100dvh - 90px); overflow-y: auto; overscroll-behavior: contain; } }
 html.nav-collapsed .main-nav { max-height: calc(100dvh - 90px); overflow-y: auto; overscroll-behavior: contain; }
+
+/* ---------------------------------------------------------- Admission form: photo, documents, address */
+.adm-photo { display: flex; align-items: center; gap: 22px; margin: 0 0 28px; padding: 18px; background: var(--subtle, #f6f7fb); border: 1px solid var(--line); border-radius: var(--r-lg); }
+.photo-box { flex: none; width: 120px; height: 148px; display: grid; place-items: center; overflow: hidden; background: var(--bg); border: 2px dashed var(--line-2); border-radius: var(--r); color: var(--muted); }
+.photo-box span { display: grid; justify-items: center; gap: 6px; font-size: .9rem; }
+.photo-box .ic { width: 40px; height: 40px; }
+.photo-box img { width: 100%; height: 100%; object-fit: cover; }
+.photo-box.has { border-style: solid; border-color: var(--brand); }
+.adm-photo-txt b { display: block; font-size: 1.1rem; color: var(--brand-dark); }
+.adm-photo-txt p { margin: 2px 0 12px; }
+.file-btn { position: relative; overflow: hidden; }
+.file-btn input { position: absolute; inset: 0; opacity: 0; cursor: pointer; min-height: 0; }
+.form-grid.three { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.form-grid .span2 { grid-column: span 2; }
+@media (max-width: 760px) { .form-grid.three { grid-template-columns: 1fr 1fr; } }
+@media (max-width: 600px) { .form-grid.three { grid-template-columns: 1fr; } .form-grid .span2 { grid-column: auto; } .adm-photo { flex-direction: column; text-align: center; } }
+.doc-up { display: flex; flex-direction: column; gap: 7px; }
+.doc-up .flabel { font-size: .98rem; font-weight: 600; color: var(--text-2); }
+.doc-drop { position: relative; flex-direction: row; align-items: center; gap: 12px; min-height: 58px; padding: 10px 16px; border: 2px dashed var(--line-2); border-radius: var(--r); background: var(--bg); color: var(--muted); font-weight: 500; cursor: pointer; transition: border-color .15s, background-color .15s; }
+.doc-drop:hover, .doc-drop:focus-within { border-color: var(--brand); background: var(--brand-tint); color: var(--brand); }
+.doc-drop input { position: absolute; inset: 0; opacity: 0; cursor: pointer; min-height: 0; }
+.doc-drop .doc-ic { flex: none; display: grid; place-items: center; width: 38px; height: 38px; border-radius: 50%; background: var(--brand-tint); color: var(--brand); }
+.doc-drop .doc-txt { min-width: 0; overflow-wrap: anywhere; }
+.doc-up.done .doc-drop { border-style: solid; border-color: var(--ok, #16a34a); color: var(--text); }
+.doc-up.done .doc-ic { background: var(--ok-bg, #dcfce7); color: var(--ok, #16a34a); }
+.doc-thumb { flex: none; width: 46px; height: 46px; object-fit: cover; border-radius: 6px; border: 1px solid var(--line); }
+.same-addr { margin-bottom: 16px; }
+.help-line { margin: -12px 0 16px; }
+#perWrap[aria-disabled="true"] { opacity: .55; }
+/* Keep the required mark (*) on the same line as its label text */
+label:has(> em) { display: grid; grid-template-columns: auto 1fr; column-gap: 4px; align-items: baseline; }
+label:has(> em) > :is(input, select, textarea, small) { grid-column: 1 / -1; }
+label:has(> em) > em { justify-self: start; }
+.file-btn { flex-direction: row; }

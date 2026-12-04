@@ -32,6 +32,28 @@ export const CLASSES = [
   { name: "আলিম ২য় বর্ষ", en: "Alim 2nd Year", level: "আলিম", short: "আ-২", num: 12, groups: true }
 ];
 export const GROUPS = ["সাধারণ", "বিজ্ঞান"];
+
+// Stipend payment accounts: mobile financial services first (most stipends are paid there), then banks.
+export const BANKS = {
+  "মোবাইল ব্যাংকিং": ["নগদ", "বিকাশ", "রকেট (ডাচ-বাংলা ব্যাংক)", "উপায়", "এম ক্যাশ", "শিওর ক্যাশ", "ট্যাপ"],
+  "ব্যাংক": ["সোনালী ব্যাংক", "জনতা ব্যাংক", "অগ্রণী ব্যাংক", "রূপালী ব্যাংক", "বাংলাদেশ কৃষি ব্যাংক", "রাজশাহী কৃষি উন্নয়ন ব্যাংক", "বেসিক ব্যাংক",
+    "ইসলামী ব্যাংক বাংলাদেশ", "আল-আরাফাহ্ ইসলামী ব্যাংক", "সোশ্যাল ইসলামী ব্যাংক", "ফার্স্ট সিকিউরিটি ইসলামী ব্যাংক", "শাহজালাল ইসলামী ব্যাংক", "এক্সিম ব্যাংক", "ইউনিয়ন ব্যাংক",
+    "ডাচ-বাংলা ব্যাংক", "ব্র্যাক ব্যাংক", "পূবালী ব্যাংক", "উত্তরা ব্যাংক", "ইস্টার্ন ব্যাংক", "সিটি ব্যাংক", "ব্যাংক এশিয়া", "এবি ব্যাংক", "প্রাইম ব্যাংক", "ট্রাস্ট ব্যাংক",
+    "মার্কেন্টাইল ব্যাংক", "ন্যাশনাল ব্যাংক", "ঢাকা ব্যাংক", "আইএফআইসি ব্যাংক", "যমুনা ব্যাংক", "মিউচুয়াল ট্রাস্ট ব্যাংক", "ওয়ান ব্যাংক", "প্রিমিয়ার ব্যাংক", "সাউথইস্ট ব্যাংক",
+    "স্ট্যান্ডার্ড ব্যাংক", "এনআরবি ব্যাংক", "এনআরবিসি ব্যাংক", "কমিউনিটি ব্যাংক", "পল্লী সঞ্চয় ব্যাংক", "আনসার-ভিডিপি উন্নয়ন ব্যাংক", "কর্মসংস্থান ব্যাংক", "প্রবাসী কল্যাণ ব্যাংক"],
+  "অন্যান্য": ["অন্যান্য"]
+};
+/** Who holds the stipend account, when it is not the student's own. */
+export const RELATIONS = ["পিতা", "মাতা", "ভাই", "বোন", "দাদা", "দাদি", "নানা", "নানি", "চাচা", "চাচি", "মামা", "মামি", "খালা", "ফুফু", "অন্যান্য অভিভাবক"];
+/** A record's stipend flag, whether saved by the admission form ("1") or the admin panel (true). */
+export const onStipend = x => x?.stipend === true || x?.stipend === "1" || x?.stipend === "true";
+/** One-line address from the detailed fields: prefix "pre" (present) or "per" (permanent). */
+export function joinAddress(x, p) {
+  const g = k => String(x?.[p + k] || "").trim();
+  const up = g("Upazila") === "অন্যান্য" ? g("UpazilaOther") : g("Upazila");
+  const po = g("PostOffice") ? "ডাকঘর: " + g("PostOffice") + (g("PostCode") ? "-" + g("PostCode") : "") : "";
+  return [g("Village"), po, up && "উপজেলা: " + up, g("District") && "জেলা: " + g("District"), g("Division") && "বিভাগ: " + g("Division")].filter(Boolean).join(", ");
+}
 export const EXAMS = ["প্রথম সাময়িক পরীক্ষা", "অর্ধবার্ষিক পরীক্ষা", "দ্বিতীয় সাময়িক পরীক্ষা", "বার্ষিক পরীক্ষা", "প্রাক-নির্বাচনী পরীক্ষা", "নির্বাচনী পরীক্ষা", "মডেল টেস্ট"];
 export const NOTICE_CATS = ["সাধারণ", "ভর্তি", "পরীক্ষা", "ফলাফল", "ছুটি", "অনুষ্ঠান", "শিক্ষক-কর্মচারী"];
 
@@ -182,7 +204,7 @@ const ICONS = {
   folder: "M3 6h6l2 2h10v11H3z", alert: "M12 4l9 16H3zM12 10v4M12 17h.01", home: "M4 11l8-7 8 7M6 9v11h12V9",
   info: "M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 11v6M12 7.5h.01",
   target: "M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 16a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM12 12h.01",
-  list: "M9 6h11M9 12h11M9 18h11M4 6h.01M4 12h.01M4 18h.01", key: "M15 9a4 4 0 1 0-3.5 4L9 15.5V18H6.5v2.5H4V18l6-6M15.5 8.5h.01"
+  list: "M9 6h11M9 12h11M9 18h11M4 6h.01M4 12h.01M4 18h.01", wallet: "M3 7.5A2.5 2.5 0 0 1 5.5 5H18v3M3 7.5V18a2 2 0 0 0 2 2h15V8H5.5A2.5 2.5 0 0 1 3 7.5zM16.5 14h.01", key: "M15 9a4 4 0 1 0-3.5 4L9 15.5V18H6.5v2.5H4V18l6-6M15.5 8.5h.01"
 };
 /** Inline SVG icon. Purely decorative (aria-hidden) — always pair with text or a title. */
 export const icon = (name, cls = "") => `<svg class="ic ${cls}" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="${ICONS[name] || ICONS.info}"/></svg>`;

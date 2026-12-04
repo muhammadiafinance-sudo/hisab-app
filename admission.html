@@ -41,26 +41,75 @@
       <div class="form-head"><h2>অনলাইন ভর্তি আবেদন ফরম</h2><p class="muted">শিক্ষাবর্ষ <b id="admSession"></b> <span id="admStatusBadge"></span></p></div>
       <div id="admDone" hidden></div>
       <form id="admForm" novalidate>
+        <div class="adm-photo">
+          <div class="photo-box" id="photoPrev"><span><i data-icon="user"></i><small>ছবি</small></span></div>
+          <div class="adm-photo-txt">
+            <b>শিক্ষার্থীর ছবি</b>
+            <p class="muted small">সাম্প্রতিক রঙিন পাসপোর্ট সাইজ ছবি (JPG/PNG)</p>
+            <label class="btn btn-ghost btn-sm file-btn"><i data-icon="upload"></i><span>ছবি বাছাই করুন</span><input name="photo" type="file" accept="image/jpeg,image/png,image/webp"></label>
+          </div>
+        </div>
         <fieldset><legend>শিক্ষার্থীর তথ্য</legend>
           <div class="form-grid">
             <label>শিক্ষার্থীর নাম (বাংলায়) <em>*</em><input name="studentNameBn" required maxlength="80"></label>
             <label>Student name (English) <em>*</em><input name="studentName" required maxlength="80" placeholder="IN CAPITAL LETTERS"></label>
             <label>জন্ম তারিখ <em>*</em><input name="dob" type="date" required></label>
-            <label>জন্ম নিবন্ধন নম্বর <em>*</em><input name="birthReg" required inputmode="numeric" pattern="[0-9]{10,17}" title="১০–১৭ অঙ্কের নম্বর (ইংরেজি অঙ্কে)"></label>
+            <label>জন্ম নিবন্ধন নম্বর <em>*</em><input name="birthReg" required inputmode="numeric" maxlength="17" data-digits="17" placeholder="১৭ অঙ্কের নম্বর"></label>
             <label>লিঙ্গ <em>*</em><select name="gender" required><option value="">নির্বাচন করুন</option><option value="ছাত্র">ছাত্র</option><option value="ছাত্রী">ছাত্রী</option></select></label>
             <label>রক্তের গ্রুপ<select name="blood"><option value="">জানা নেই</option><option>A+</option><option>A-</option><option>B+</option><option>B-</option><option>O+</option><option>O-</option><option>AB+</option><option>AB-</option></select></label>
             <label>ভর্তিচ্ছু শ্রেণি <em>*</em><select name="className" required></select></label>
             <label id="groupWrap" hidden>বিভাগ<select name="group"></select></label>
+            <div class="doc-up full" data-required="1"><span class="flabel">জন্ম নিবন্ধন সনদ <em>*</em></span>
+              <label class="doc-drop"><input type="file" name="birthCertDoc" accept="image/jpeg,image/png,image/webp,application/pdf"><span class="doc-ic"><i data-icon="upload"></i></span><span class="doc-txt">ছবি (JPG/PNG) অথবা PDF বাছাই করুন</span></label></div>
           </div>
         </fieldset>
-        <fieldset><legend>অভিভাবকের তথ্য</legend>
+        <fieldset><legend>পিতা-মাতা ও অভিভাবকের তথ্য</legend>
           <div class="form-grid">
             <label>পিতার নাম <em>*</em><input name="fatherName" required maxlength="80"></label>
+            <label>পিতার জাতীয় পরিচয়পত্র (NID) নম্বর<input name="fatherNid" inputmode="numeric" maxlength="17" data-digits="nid" placeholder="১০, ১৩ বা ১৭ অঙ্ক"></label>
+            <div class="doc-up full"><span class="flabel">পিতার জাতীয় পরিচয়পত্রের কপি</span>
+              <label class="doc-drop"><input type="file" name="fatherNidDoc" accept="image/jpeg,image/png,image/webp,application/pdf"><span class="doc-ic"><i data-icon="upload"></i></span><span class="doc-txt">ছবি (JPG/PNG) অথবা PDF বাছাই করুন</span></label></div>
             <label>মাতার নাম <em>*</em><input name="motherName" required maxlength="80"></label>
+            <label>মাতার জাতীয় পরিচয়পত্র (NID) নম্বর<input name="motherNid" inputmode="numeric" maxlength="17" data-digits="nid" placeholder="১০, ১৩ বা ১৭ অঙ্ক"></label>
+            <div class="doc-up full"><span class="flabel">মাতার জাতীয় পরিচয়পত্রের কপি</span>
+              <label class="doc-drop"><input type="file" name="motherNidDoc" accept="image/jpeg,image/png,image/webp,application/pdf"><span class="doc-ic"><i data-icon="upload"></i></span><span class="doc-txt">ছবি (JPG/PNG) অথবা PDF বাছাই করুন</span></label></div>
             <label>অভিভাবকের মোবাইল <em>*</em><input name="guardianPhone" required type="tel" inputmode="tel" placeholder="01XXXXXXXXX"></label>
             <label>অভিভাবকের পেশা<input name="guardianJob" maxlength="60"></label>
-            <label class="full">বর্তমান ঠিকানা <em>*</em><textarea name="address" required rows="2" maxlength="300"></textarea></label>
-            <label class="full">স্থায়ী ঠিকানা<textarea name="permanentAddress" rows="2" maxlength="300"></textarea></label>
+          </div>
+        </fieldset>
+        <fieldset><legend>বর্তমান ঠিকানা</legend>
+          <div class="form-grid three addr" data-addr="pre">
+            <label><span data-en="Division">বিভাগ</span> <em>*</em><select name="preDivision" required></select></label>
+            <label>জেলা <em>*</em><select name="preDistrict" required disabled></select></label>
+            <label>উপজেলা / থানা <em>*</em><select name="preUpazila" required disabled></select></label>
+            <label hidden data-other>উপজেলা / থানার নাম <em>*</em><input name="preUpazilaOther" maxlength="60"></label>
+            <label>ডাকঘর <em>*</em><input name="prePostOffice" required maxlength="60"></label>
+            <label>পোস্ট কোড<input name="prePostCode" inputmode="numeric" maxlength="4" data-digits="4" placeholder="যেমন: 5200"></label>
+            <label class="span2">গ্রাম / মহল্লা / রাস্তা <em>*</em><input name="preVillage" required maxlength="120" placeholder="গ্রাম বা মহল্লা, রাস্তা / বাড়ি নম্বর"></label>
+          </div>
+        </fieldset>
+        <fieldset><legend>স্থায়ী ঠিকানা</legend>
+          <label class="check same-addr"><input type="checkbox" name="sameAddress" value="1"> বর্তমান ঠিকানা ও স্থায়ী ঠিকানা একই</label>
+          <div id="perWrap"><div class="form-grid three addr" data-addr="per">
+            <label><span data-en="Division">বিভাগ</span> <em>*</em><select name="perDivision" required></select></label>
+            <label>জেলা <em>*</em><select name="perDistrict" required disabled></select></label>
+            <label>উপজেলা / থানা <em>*</em><select name="perUpazila" required disabled></select></label>
+            <label hidden data-other>উপজেলা / থানার নাম <em>*</em><input name="perUpazilaOther" maxlength="60"></label>
+            <label>ডাকঘর <em>*</em><input name="perPostOffice" required maxlength="60"></label>
+            <label>পোস্ট কোড<input name="perPostCode" inputmode="numeric" maxlength="4" data-digits="4" placeholder="যেমন: 5200"></label>
+            <label class="span2">গ্রাম / মহল্লা / রাস্তা <em>*</em><input name="perVillage" required maxlength="120" placeholder="গ্রাম বা মহল্লা, রাস্তা / বাড়ি নম্বর"></label>
+          </div></div>
+        </fieldset>
+        <fieldset><legend>উপবৃত্তি ও ব্যাংক হিসাব</legend>
+          <label class="check"><input type="checkbox" name="stipend" value="1"> শিক্ষার্থী বর্তমানে উপবৃত্তি পাচ্ছে</label>
+          <p class="muted small help-line">উপবৃত্তির টাকা যে হিসাবে আসে (বা আসবে) তার তথ্য দিন। উপবৃত্তি পেলে এই তথ্যগুলো আবশ্যক।</p>
+          <div class="form-grid">
+            <label>ব্যাংক / মোবাইল ব্যাংকিং<select name="stipendBank" data-stipend></select></label>
+            <label id="bankOtherWrap" hidden>ব্যাংকের নাম<input name="stipendBankOther" maxlength="80"></label>
+            <label>হিসাব নম্বর<input name="stipendAccountNo" maxlength="30" inputmode="numeric" data-stipend placeholder="যেমন: 01XXXXXXXXX"></label>
+            <label>হিসাবধারীর নাম<input name="stipendAccountName" maxlength="80" data-stipend></label>
+            <label class="check full"><input type="checkbox" name="stipendOwn" value="1" checked> হিসাবটি শিক্ষার্থীর নিজের নামে</label>
+            <label id="relationWrap" hidden>শিক্ষার্থীর সাথে হিসাবধারীর সম্পর্ক <em>*</em><select name="stipendRelation"></select></label>
           </div>
         </fieldset>
         <fieldset><legend>পূর্ববর্তী শিক্ষা</legend>
@@ -68,8 +117,6 @@
             <label>পূর্ববর্তী প্রতিষ্ঠানের নাম<input name="prevInstitution" maxlength="120"></label>
             <label>সর্বশেষ পরীক্ষার ফলাফল / জিপিএ<input name="prevResult" maxlength="60"></label>
             <label class="full">অন্যান্য তথ্য<textarea name="notes" rows="2" maxlength="400"></textarea></label>
-            <label>শিক্ষার্থীর ছবি (ঐচ্ছিক)<input name="photo" type="file" accept="image/*"></label>
-            <div id="photoPrev" class="photo-prev"></div>
           </div>
         </fieldset>
         <label class="check"><input type="checkbox" name="agree" required> আমি নিশ্চিত করছি যে প্রদত্ত সকল তথ্য সঠিক।</label>

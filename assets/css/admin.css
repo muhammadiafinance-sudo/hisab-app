@@ -184,3 +184,7 @@ code { padding: 1px 6px; font-family: var(--mono); font-size: .85em; background:
 .uid-row { display: flex; align-items: center; gap: 6px; margin: 8px 0 4px; }
 .uid-row input { flex: 1; min-height: 34px; padding: 4px 8px; font-family: var(--mono); font-size: .8rem; color: var(--text); }
 .login-msg { line-height: 1.6; }
+/* Admission documents / stipend list */
+.doc-btns { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 14px 0 4px; }
+.stipend-class { margin: 0 0 22px; }
+.stipend-class h3 { margin: 0 0 8px; font-size: 1.05rem; color: var(--brand-dark); }

@@ -26,18 +26,40 @@ service cloud.firestore {
       allow list, write: if isAdmin();
     }
 
-    // Admissions: anyone may submit a new "Pending" application; the applicant can
-    // check status with the random tracking ID. Listing/editing is admin-only.
+    // Admissions: anyone may submit a new "Pending" application. The full application
+    // (NID numbers, bank account, address…) is readable by admins only.
     match /admissions/{id} {
       allow create: if id.matches('SIAM[0-9]{2}-[A-Z0-9]{7}')
         && request.resource.data.status == "Pending"
         && request.resource.data.adminNote == ""
         && request.resource.data.keys().hasAll(['studentNameBn','studentName','fatherName','motherName','className','guardianPhone','address','createdAt'])
-        && str('studentNameBn', 100) && str('studentName', 100) && str('address', 600) && str('notes', 600)
+        && str('studentNameBn', 100) && str('studentName', 100) && str('address', 600) && str('permanentAddress', 600) && str('notes', 600)
+        && str('fatherNid', 20) && str('motherNid', 20) && str('stipendAccountNo', 40) && str('stipendAccountName', 100)
+        && str('birthCertFile', 120) && str('fatherNidFile', 120) && str('motherNidFile', 120)
         && request.resource.data.get('photo', '').size() < 150000
-        && request.resource.data.size() < 30;
+        && request.resource.data.size() < 80;
+      allow read, update, delete: if isAdmin();
+    }
+    // What the applicant sees when checking status with the random tracking ID:
+    // name, class, status and the office's note only.
+    match /admissionStatus/{id} {
+      allow create: if id.matches('SIAM[0-9]{2}-[A-Z0-9]{7}')
+        && request.resource.data.keys().hasOnly(['studentNameBn','studentName','className','status','adminNote','createdAt'])
+        && request.resource.data.status == "Pending"
+        && request.resource.data.adminNote == ""
+        && str('studentNameBn', 100) && str('studentName', 100) && str('className', 60);
       allow get: if true;
-      allow list, update, delete: if isAdmin();
+      allow list, write: if isAdmin();
+    }
+    // Birth certificate / parent NID scans sent with an application: anyone may add one
+    // (once, max ~1 MB), only admins can open or delete them.
+    match /admissionFiles/{fid} {
+      allow create: if fid.matches('SIAM[0-9]{2}-[A-Z0-9]{7}_(birth|fnid|mnid)')
+        && request.resource.data.keys().hasOnly(['data','name','type','createdAt'])
+        && request.resource.data.data is string && request.resource.data.data.size() < 1000000
+        && request.resource.data.type in ['image/jpeg', 'application/pdf']
+        && str('name', 150);
+      allow read, write: if isAdmin();
     }
 
     // Contact messages: anyone may create, only admins read.
