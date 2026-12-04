@@ -10,7 +10,7 @@
 declare(strict_types=1);
 
 const API_VERSION = '1.0';
-const COLLECTIONS = ['notices', 'events', 'results', 'admissions', 'students', 'teachers', 'gallery', 'downloads', 'routines', 'messages', 'settings', 'staffRecords', 'admissionStatus', 'admissionFiles'];
+const COLLECTIONS = ['notices', 'events', 'results', 'admissions', 'students', 'teachers', 'gallery', 'downloads', 'routines', 'messages', 'settings', 'staffRecords', 'admissionStatus', 'admissionFiles', 'publicFiles'];
 const PRIVATE_DIR = __DIR__ . '/data/private';
 function valid_private_name(string $n): bool { return (bool) preg_match('/^\d{8}_[a-f0-9]{16}\.[a-z0-9]{2,5}$/', $n); }
 const PUBLISHABLE = ['notices', 'events', 'teachers', 'gallery', 'downloads', 'routines'];
@@ -320,7 +320,7 @@ switch ($a) {
         $d = doc_get($col, $id);
         if ($d === null) out(null);
         if (is_admin()) out(['id' => $id] + $d);
-        if ($col === 'settings') out(['id' => $id] + $d);
+        if ($col === 'settings' || $col === 'publicFiles') out(['id' => $id] + $d);
         if (in_array($col, PUBLISHABLE, true) || $col === 'results') out(($d['published'] ?? false) === true ? ['id' => $id] + $d : null);
         if ($col === 'admissions') out(array_intersect_key(['id' => $id] + $d, array_flip(['id', 'studentNameBn', 'studentName', 'className', 'createdAt', 'status', 'adminNote'])));
         out(null);

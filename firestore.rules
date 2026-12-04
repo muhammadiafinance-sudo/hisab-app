@@ -61,6 +61,9 @@ service cloud.firestore {
         && str('name', 150);
       allow read, write: if isAdmin();
     }
+    // Notice / download attachments stored in pieces (opened through file.html):
+    // anyone may fetch a piece by its exact id; only admins list or write.
+    match /publicFiles/{id} { allow get: if true; allow list, write: if isAdmin(); }
 
     // Contact messages: anyone may create, only admins read.
     match /messages/{id} {

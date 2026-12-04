@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="bn">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<title>ফাইল — সিংচাপইড় ইসলামিয়া আলিম মাদ্রাসা</title>
+<link rel="icon" href="assets/img/logo.svg" type="image/svg+xml">
+<style>
+  :root { --bg:#f5f7f4; --card:#fff; --ink:#1d2b22; --muted:#5d6b62; --brand:#0f6b3f; --line:#dfe6e0; }
+  @media (prefers-color-scheme: dark) { :root { --bg:#111713; --card:#1a221d; --ink:#e7eee9; --muted:#a3b2a8; --brand:#4cc38a; --line:#2b362f; } }
+  * { box-sizing: border-box; }
+  body { margin:0; min-height:100vh; display:grid; place-items:center; background:var(--bg); color:var(--ink);
+         font:18px/1.6 "Noto Serif Bengali","Noto Sans",system-ui,sans-serif; padding:16px; }
+  .box { background:var(--card); border:1px solid var(--line); border-radius:14px; padding:28px 24px; width:min(460px,100%); text-align:center; }
+  .name { font-weight:600; word-break:break-word; margin:.4em 0; }
+  .muted { color:var(--muted); font-size:.9em; }
+  .btns { display:flex; gap:10px; justify-content:center; flex-wrap:wrap; margin-top:18px; }
+  a.btn { display:inline-block; padding:10px 18px; border-radius:10px; text-decoration:none; font-weight:600; border:1px solid var(--brand); color:var(--brand); }
+  a.btn.primary { background:var(--brand); color:#fff; }
+  .spin { width:34px; height:34px; border:3px solid var(--line); border-top-color:var(--brand); border-radius:50%; margin:0 auto 12px; animation:r .8s linear infinite; }
+  @keyframes r { to { transform:rotate(360deg); } }
+</style>
+</head>
+<body>
+<div class="box" id="box"><div class="spin"></div><div>ফাইল লোড হচ্ছে…</div></div>
+<script type="module">
+import { readPublicFile } from "./assets/js/store.js";
+const box = document.getElementById("box");
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const size = n => n > 1048576 ? (n / 1048576).toFixed(1) + " MB" : Math.max(1, Math.round(n / 1024)) + " KB";
+const fail = msg => { box.innerHTML = `<div class="name">${msg}</div><div class="btns"><a class="btn" href="./">হোম পেজ</a></div>`; };
+const id = new URLSearchParams(location.search).get("f") || "";
+if (!/^[a-z0-9]{6,40}$/.test(id)) fail("ফাইলের লিংকটি সঠিক নয়।");
+else readPublicFile(id).then(f => {
+  if (!f) return fail("ফাইলটি পাওয়া যায়নি। হয়তো মুছে ফেলা হয়েছে।");
+  const url = URL.createObjectURL(f.blob);
+  document.title = f.name + " — সিংচাপইড় ইসলামিয়া আলিম মাদ্রাসা";
+  const viewable = /^(application\/pdf|image\/|text\/plain)/.test(f.type);
+  box.innerHTML = `<div class="name">${esc(f.name)}</div><div class="muted">${size(f.size || f.blob.size)}</div>
+    <div class="btns">${viewable ? `<a class="btn primary" id="open" href="${url}">খুলুন</a>` : ""}
+    <a class="btn${viewable ? "" : " primary"}" id="dl" href="${url}" download="${esc(f.name)}">ডাউনলোড</a></div>`;
+  if (viewable) location.replace(url);               // show PDFs / pictures straight away
+  else document.getElementById("dl").click();         // Word, Excel… start downloading
+}).catch(() => fail("ফাইলটি খোলা যায়নি। ইন্টারনেট সংযোগ দেখে আবার চেষ্টা করুন।"));
+</script>
+</body>
+</html>
