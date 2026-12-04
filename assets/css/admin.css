@@ -157,6 +157,9 @@ code { padding: 1px 6px; font-family: var(--mono); font-size: .85em; background:
 .doc-list { display: grid; gap: 8px; }
 .doc-row { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1.6fr) auto; gap: 12px; align-items: center; padding: 10px 12px; border: 1px solid var(--line); border-radius: var(--r); background: var(--bg); }
 .doc-label { font-weight: 600; font-size: .9rem; }
+.doc-label input { width: 100%; font-weight: 600; }
+.extra-docs-h { margin: 18px 0 10px; font-size: 1rem; }
+.extra-docs-h small { font-weight: 400; }
 .doc-files { display: flex; flex-wrap: wrap; gap: 6px; min-width: 0; }
 .doc-chip { display: inline-flex; align-items: center; gap: 6px; max-width: 100%; padding: 2px 4px 2px 8px; border: 1px solid var(--brand-line); background: var(--brand-tint); border-radius: 999px; font-size: .85rem; }
 .doc-chip .linkish { max-width: 180px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -210,3 +213,15 @@ code { padding: 1px 6px; font-family: var(--mono); font-size: .85em; background:
 .file-btn input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
 @media (max-width: 760px) { .stu-grid { grid-template-columns: 1fr; } .stu-head { flex-direction: column; text-align: center; } .stu-tags { justify-content: center; } }
 .stu-tags .badge { background: var(--subtle); border-color: var(--line); color: var(--text); }
+
+/* Student form sections (same layout as the online admission form) */
+.admin-form .form-sec { display: flex; align-items: center; gap: 8px; margin: 14px 0 0; padding-top: 14px; border-top: 1px solid var(--line); font-size: 1.02rem; color: var(--brand-dark, #162c55); }
+.admin-form .form-sec:first-child { margin-top: 0; padding-top: 0; border-top: 0; }
+.admin-form .form-sec .ic { color: var(--brand); }
+.admin-form .addr { gap: 12px; }
+.admin-form .addr .span2 { grid-column: span 2; }
+.admin-form .addr :disabled { opacity: .65; }
+.privdoc { display: grid; grid-template-columns: 1fr auto auto; gap: 12px; align-items: center; padding: 10px 12px; border: 1px solid var(--line); border-radius: var(--r); background: var(--bg); }
+.privdoc .flabel { display: flex; align-items: center; gap: 6px; font-weight: 600; margin: 0; }
+.privdoc .file-btn input { display: none; }
+@media (max-width: 700px) { .admin-form .addr .span2 { grid-column: auto; } .privdoc { grid-template-columns: 1fr auto; } .privdoc .flabel { grid-column: 1 / -1; } }
