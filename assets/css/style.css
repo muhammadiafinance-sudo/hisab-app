@@ -644,8 +644,10 @@ a, button, input, select, textarea, label, summary, [role=button] { touch-action
 /* Page-to-page navigation: the header stays put and the new page slides up
    smoothly beneath it (browsers with cross-document view transitions). */
 @view-transition { navigation: auto; }
-#site-header { view-transition-name: site-head; }
-::view-transition-group(site-head), ::view-transition-old(site-head), ::view-transition-new(site-head) { animation: none; }
+.site-header { view-transition-name: site-head; }
+.topbar { view-transition-name: site-top; }
+::view-transition-group(site-head), ::view-transition-old(site-head), ::view-transition-new(site-head),
+::view-transition-group(site-top), ::view-transition-old(site-top), ::view-transition-new(site-top) { animation: none; }
 ::view-transition-old(root) { animation: vt-out .12s ease-in both; }
 ::view-transition-new(root) { animation: vt-in .28s cubic-bezier(.2, .7, .2, 1) both; }
 @keyframes vt-out { to { opacity: 0; } }
@@ -672,3 +674,10 @@ a, button, input, select, textarea, label, summary, [role=button] { touch-action
 }
 @media (max-width: 1340px) { html[lang="en"] .main-nav a { padding-inline: 16px; } }
 @media (max-width: 760px) { .principal-photo::before { inset: 12px -10px -12px 12px; } }
+
+/* Sticky header: the wrapper takes no box of its own, so the menu bar sticks to the
+   top of the whole page while the thin top bar scrolls away. */
+#site-header { display: contents; }
+.site-header { position: sticky; top: 0; z-index: 50; }
+@media (max-width: 1340px) { .main-nav { max-height: calc(100dvh - 90px); overflow-y: auto; overscroll-behavior: contain; } }
+html.nav-collapsed .main-nav { max-height: calc(100dvh - 90px); overflow-y: auto; overscroll-behavior: contain; }
