@@ -545,7 +545,7 @@ export const users = {
 };
 
 // ---------------------------------------------------------------- Backup
-export const COLLECTIONS = ["notices", "events", "results", "admissions", "students", "teachers", "gallery", "downloads", "routines", "messages", "settings", "staffRecords", "admissionStatus", "admissionFiles", "publicFiles"];
+export const COLLECTIONS = ["notices", "events", "results", "admissions", "students", "teachers", "gallery", "downloads", "routines", "messages", "settings", "staffRecords", "admissionStatus", "admissionFiles", "publicFiles", "certificates"];
 export async function exportAll() {
   await ready;
   const out = { exportedAt: new Date().toISOString(), mode: MODE };

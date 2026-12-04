@@ -252,3 +252,31 @@ code { padding: 1px 6px; font-family: var(--mono); font-size: .85em; background:
   .admin-body .adm-table .row-btns { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 8px; }
   .admin-body .adm-table .row-btns .btn { flex: 1; justify-content: center; }
 }
+
+/* সনদ বিতরণ */
+.cert-finder { padding: 18px 20px; margin-bottom: 18px; border: 1px solid var(--line); border-top: 4px solid var(--gold, #e5a823); border-radius: var(--r-lg); background: var(--bg); box-shadow: var(--shadow); }
+.cert-finder h3 { display: flex; align-items: center; gap: 8px; margin: 0 0 12px; font-size: 1.05rem; }
+.cert-search { display: grid; grid-template-columns: minmax(0, 2fr) repeat(3, minmax(0, 1fr)); gap: 12px; }
+.cert-search label { display: grid; gap: 4px; font-weight: 600; font-size: .9rem; }
+.cert-answer { display: flex; gap: 12px; align-items: flex-start; margin-top: 14px; padding: 12px 16px; border-radius: var(--r); border: 1px solid; }
+.cert-answer > .ic { width: 28px; height: 28px; flex: none; }
+.cert-answer b { display: block; font-size: 1.08rem; }
+.cert-answer span { font-size: .92rem; }
+.cert-answer.yes { background: var(--ok-bg); border-color: #abefc6; color: #05603a; }
+.cert-answer.out { background: var(--warn-bg); border-color: #fedf89; color: #93370d; }
+.cert-answer.none { background: var(--err-bg); border-color: #fecdca; color: #912018; }
+.cert-stats { display: flex; gap: 6px; flex-wrap: wrap; }
+.cert-table tr.is-out td { background: #fbfbfa; }
+.cert-sum { display: flex; gap: 10px; align-items: center; padding: 10px 14px; margin-bottom: 14px; border-radius: var(--r); background: var(--brand-tint); }
+.cert-sum b { display: block; } .cert-sum span { font-size: .9rem; color: var(--muted); }
+@media (max-width: 800px) { .cert-search { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } .cert-search label:first-child { grid-column: 1 / -1; } }
+@media (max-width: 700px) {
+  .table-wrap:has(> .cert-table) { overflow: visible; }
+  .admin-body .cert-table, .admin-body .cert-table tbody { display: block; }
+  .admin-body .cert-table thead { display: none; }
+  .admin-body .cert-table tbody tr { display: grid; grid-template-columns: 28px minmax(0, 1fr); gap: 3px 10px; padding: 12px; border-top: 1px solid var(--line); }
+  .admin-body .cert-table tbody td { border: 0; padding: 0; grid-column: 2; line-height: 1.45; }
+  .admin-body .cert-table tbody td.sl { grid-column: 1; grid-row: 1 / span 4; }
+  .admin-body .cert-table tbody td.act { grid-column: 1 / -1; width: auto; margin-top: 8px; }
+  .admin-body .cert-table .row-btns { justify-content: flex-start; }
+}
