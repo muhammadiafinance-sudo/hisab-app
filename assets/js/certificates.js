@@ -1,0 +1,248 @@
+// সনদ বিতরণ — certificate register (admin only).
+// Every certificate the madrasa holds (board certificates, mark sheets, testimonials…) is
+// one record in the private "certificates" collection. When it is handed over, the
+// receiver's details are stored on the same record. Admins can search by student name and
+// passing year to see at once whether a certificate is still here or who took it.
+import { $, $$, esc, bnNum, fmtDate, toast, modal, icon, downloadFile, toCSV, parseCSV, LOGO_SVG } from "./common.js";
+import * as store from "./store.js";
+
+export const CERT_EXAMS = ["দাখিল", "আলিম", "জেডিসি", "ইবতেদায়ী সমাপনী", "অভ্যন্তরীণ পরীক্ষা", "অন্যান্য"];
+export const CERT_TYPES = ["মূল সনদপত্র", "নম্বরপত্র (মার্কশিট)", "প্রশংসাপত্র", "ছাড়পত্র (টিসি)", "রেজিস্ট্রেশন কার্ড", "প্রবেশপত্র", "অন্যান্য"];
+const RECEIVER_REL = ["শিক্ষার্থী নিজে", "পিতা", "মাতা", "ভাই", "বোন", "চাচা", "মামা", "দাদা", "নানা", "অন্যান্য অভিভাবক"];
+const CSV_COLS = ["studentName", "fatherName", "exam", "passYear", "roll", "regNo", "group", "result", "certType", "serialNo", "receivedDate", "note"];
+const toLatin = s => String(s ?? "").replace(/[০-৯]/g, d => "০১২৩৪৫৬৭৮৯".indexOf(d)).trim();
+const norm = s => toLatin(s).toLowerCase().replace(/\s+/g, " ").replace(/^(মোঃ|মোহাম্মদ|md\.?|mohammad|muhammad)\s*/i, "").trim();
+const isOut = c => c.status === "distributed";
+const today = () => new Date().toISOString().slice(0, 10);
+const opt = (list, v) => list.map(o => `<option ${o === v ? "selected" : ""}>${esc(o)}</option>`).join("");
+
+export async function certificatesView(root, { S, USER }) {
+  let all = await store.list("certificates");
+  const years = () => [...new Set(all.map(c => String(c.passYear || "")).filter(Boolean))].sort().reverse();
+  root.innerHTML = `
+    <section class="cert-finder">
+      <h3>${icon("search")}সনদ খুঁজুন — প্রতিষ্ঠানে আছে কি না দেখুন</h3>
+      <div class="cert-search">
+        <label>শিক্ষার্থীর নাম / রোল / রেজি. নম্বর<input type="search" id="cName" placeholder="যেমন: আব্দুল্লাহ" autocomplete="off"></label>
+        <label>পাসের সাল<input id="cYear" inputmode="numeric" maxlength="4" placeholder="যেমন: 2024" list="cYears"><datalist id="cYears"></datalist></label>
+        <label>পরীক্ষা<select id="cExam"><option value="">সকল পরীক্ষা</option>${opt(CERT_EXAMS)}</select></label>
+        <label>অবস্থা<select id="cStatus"><option value="">সব</option><option value="available">প্রতিষ্ঠানে আছে</option><option value="distributed">বিতরণ করা হয়েছে</option></select></label>
+      </div>
+      <div id="cAnswer" class="cert-answer" hidden></div>
+    </section>
+    <div class="toolbar">
+      <div class="cert-stats" id="cStats"></div><span class="spacer"></span>
+      <button class="btn btn-ghost" id="cImp">${icon("upload")}CSV আমদানি</button>
+      <button class="btn btn-ghost" id="cExp">${icon("download")}CSV রপ্তানি</button>
+      <button class="btn btn-ghost" id="cPrint">${icon("printer")}রেজিস্টার প্রিন্ট</button>
+      <button class="btn btn-primary" id="cAdd">${icon("plus")}নতুন সনদ</button>
+    </div>
+    <p class="muted small" id="cCount"></p>
+    <div class="table-wrap" id="cTbl"></div>`;
+
+  const q = () => ({ name: norm($("#cName", root).value), year: toLatin($("#cYear", root).value), exam: $("#cExam", root).value, status: $("#cStatus", root).value });
+  const filtered = () => {
+    const f = q();
+    return all.filter(c => (!f.year || String(c.passYear) === f.year) && (!f.exam || c.exam === f.exam) && (!f.status || (f.status === "distributed") === isOut(c))
+      && (!f.name || [c.studentName, c.studentNameEn, c.fatherName, c.roll, c.regNo, c.serialNo].some(v => norm(v).includes(f.name))))
+      .sort((a, b) => String(b.passYear).localeCompare(String(a.passYear)) || String(a.studentName).localeCompare(String(b.studentName), "bn"));
+  };
+
+  const answer = list => {
+    const f = q(), box = $("#cAnswer", root);
+    if (!f.name && !f.year) { box.hidden = true; return; }
+    box.hidden = false;
+    const who = [f.name && `“${esc($("#cName", root).value.trim())}”`, f.year && `${bnNum(f.year)} সালে পাস`].filter(Boolean).join(", ");
+    if (!list.length) { box.className = "cert-answer none"; box.innerHTML = `${icon("alert")}<div><b>কোনো সনদ পাওয়া যায়নি</b><span>${who} — এই তথ্যে কোনো সনদ রেজিস্টারে নেই। নামের বানান বা সাল পরিবর্তন করে দেখুন।</span></div>`; return; }
+    const here = list.filter(c => !isOut(c)), out = list.filter(isOut);
+    box.className = "cert-answer " + (here.length ? "yes" : "out");
+    box.innerHTML = here.length
+      ? `${icon("check")}<div><b>হ্যাঁ, ${bnNum(here.length)}টি সনদ প্রতিষ্ঠানে আছে</b><span>${who}${out.length ? ` · আরও ${bnNum(out.length)}টি আগেই বিতরণ করা হয়েছে` : ""} — নিচের তালিকায় বিস্তারিত।</span></div>`
+      : `${icon("info")}<div><b>সনদ আগেই বিতরণ করা হয়েছে</b><span>${who} — ${out.slice(0, 3).map(c => `${esc(c.certType)}: ${esc(c.receiverName || "")} (${esc(c.receiverRelation || "")}), ${c.deliveredAt ? fmtDate(c.deliveredAt) : ""}`).join("; ")}</span></div>`;
+  };
+
+  const row = (c, i) => `<tr class="${isOut(c) ? "is-out" : ""}">
+    <td class="sl">${bnNum(i + 1)}</td>
+    <td><button class="linkish stu-name" data-view="${esc(c.id)}">${esc(c.studentName)}</button>${c.fatherName ? `<br><small class="muted">পিতা: ${esc(c.fatherName)}</small>` : ""}</td>
+    <td>${esc(c.exam || "")} ${c.group ? `<small>(${esc(c.group)})</small>` : ""}<br><small class="muted">${c.roll ? "রোল " + esc(bnNum(c.roll)) : ""}${c.regNo ? " · রেজি. " + esc(bnNum(c.regNo)) : ""}</small></td>
+    <td><b>${esc(bnNum(c.passYear || ""))}</b></td>
+    <td>${esc(c.certType || "")}${c.serialNo ? `<br><small class="muted">ক্রমিক/ফাইল: ${esc(c.serialNo)}</small>` : ""}</td>
+    <td>${isOut(c) ? `<span class="badge no">বিতরণ হয়েছে</span><br><small>${esc(c.receiverName || "")} (${esc(c.receiverRelation || "")})<br>${c.deliveredAt ? fmtDate(c.deliveredAt) : ""}</small>` : `<span class="badge ok">প্রতিষ্ঠানে আছে</span>`}</td>
+    <td class="act"><div class="row-btns">${isOut(c) ? `<button class="btn btn-sm btn-ghost" data-receipt="${esc(c.id)}">${icon("printer", "sm")}রসিদ</button>` : `<button class="btn btn-sm btn-ok" data-give="${esc(c.id)}">${icon("check", "sm")}বিতরণ করুন</button>`}
+      <button class="icon-btn" data-edit="${esc(c.id)}" title="সম্পাদনা">${icon("edit")}</button><button class="icon-btn danger" data-del="${esc(c.id)}" title="মুছুন">${icon("trash")}</button></div></td></tr>`;
+
+  const draw = () => {
+    const list = filtered(), here = all.filter(c => !isOut(c)).length;
+    $("#cYears", root).innerHTML = years().map(y => `<option value="${esc(y)}">`).join("");
+    $("#cStats", root).innerHTML = `<span class="badge">মোট ${bnNum(all.length)}টি</span><span class="badge ok">প্রতিষ্ঠানে আছে ${bnNum(here)}</span><span class="badge no">বিতরণ হয়েছে ${bnNum(all.length - here)}</span>`;
+    $("#cCount", root).textContent = `তালিকায় ${bnNum(list.length)}টি সনদ`;
+    $("#cTbl", root).innerHTML = list.length ? `<table class="table cert-table"><thead><tr><th class="sl">ক্রম</th><th>শিক্ষার্থী</th><th>পরীক্ষা / রোল</th><th>পাসের সাল</th><th>সনদের ধরন</th><th>অবস্থা / গ্রহীতা</th><th class="act"></th></tr></thead><tbody>${list.map(row).join("")}</tbody></table>`
+      : `<div class="empty">${all.length ? "এই অনুসন্ধানে কোনো সনদ নেই।" : `রেজিস্টারে এখনো কোনো সনদ নেই। "নতুন সনদ" বা "CSV আমদানি" দিয়ে যোগ করুন।`}</div>`;
+    answer(list);
+  };
+  const reload = async () => { all = await store.list("certificates"); draw(); };
+  ["#cName", "#cYear", "#cExam", "#cStatus"].forEach(s => $(s, root).addEventListener("input", draw));
+  draw(); setTimeout(() => $("#cName", root).focus({ preventScroll: true }), 50);
+
+  $("#cAdd", root).onclick = () => editCert(null, reload, USER);
+  $("#cImp", root).onclick = () => importCerts(reload);
+  $("#cExp", root).onclick = () => downloadFile(`certificates-${Date.now()}.csv`, toCSV(filtered(), [...CSV_COLS.map(k => [k, c => c[k]]),
+    ["status", c => isOut(c) ? "বিতরণ হয়েছে" : "প্রতিষ্ঠানে আছে"], ["receiverName", c => c.receiverName], ["receiverRelation", c => c.receiverRelation], ["receiverPhone", c => c.receiverPhone], ["receiverNid", c => c.receiverNid], ["deliveredAt", c => c.deliveredAt], ["deliveredBy", c => c.deliveredBy]]), "text/csv");
+  $("#cPrint", root).onclick = () => printRegister(filtered(), S);
+  $("#cTbl", root).addEventListener("click", async e => {
+    const b = e.target.closest("[data-view],[data-give],[data-receipt],[data-edit],[data-del]"); if (!b) return;
+    const c = all.find(x => x.id === (b.dataset.view || b.dataset.give || b.dataset.receipt || b.dataset.edit || b.dataset.del)); if (!c) return;
+    if (b.dataset.view) viewCert(c, reload, S, USER);
+    else if (b.dataset.give) giveCert(c, reload, S, USER);
+    else if (b.dataset.receipt) printReceipt(c, S);
+    else if (b.dataset.edit) editCert(c, reload, USER);
+    else if (b.dataset.del && confirm(`${c.studentName} — ${c.certType} রেজিস্টার থেকে মুছে ফেলবেন?`)) { await store.remove("certificates", c.id); toast("মুছে ফেলা হয়েছে"); reload(); }
+  });
+}
+
+/** Add / edit a certificate in the register. */
+function editCert(c, done, USER) {
+  const v = k => esc(c?.[k] ?? "");
+  const m = modal(`<h2 class="modal-title">${c ? "সনদ — সম্পাদনা" : "নতুন সনদ রেজিস্টারে যোগ"}</h2>
+    <form class="form-grid admin-form">
+      <h3 class="full form-sec">${icon("user")}শিক্ষার্থী</h3>
+      <label>শিক্ষার্থীর নাম *<input name="studentName" required value="${v("studentName")}"></label>
+      <label>Name (English)<input name="studentNameEn" value="${v("studentNameEn")}"></label>
+      <label>পিতার নাম<input name="fatherName" value="${v("fatherName")}"></label>
+      <label>মাতার নাম<input name="motherName" value="${v("motherName")}"></label>
+      <h3 class="full form-sec">${icon("award")}পরীক্ষা ও সনদ</h3>
+      <label>পরীক্ষা *<select name="exam" required>${opt(CERT_EXAMS, c?.exam || "দাখিল")}</select></label>
+      <label>পাসের সাল *<input name="passYear" required inputmode="numeric" maxlength="4" pattern="[0-9০-৯]{4}" value="${v("passYear")}" placeholder="যেমন: 2024"></label>
+      <label>রোল নম্বর<input name="roll" inputmode="numeric" value="${v("roll")}"></label>
+      <label>রেজিস্ট্রেশন নম্বর<input name="regNo" inputmode="numeric" value="${v("regNo")}"></label>
+      <label>বিভাগ<input name="group" value="${v("group")}" list="certGroups" placeholder="যেমন: সাধারণ / বিজ্ঞান"><datalist id="certGroups"><option value="সাধারণ"><option value="বিজ্ঞান"><option value="মুজাব্বিদ"><option value="হিফজুল কুরআন"></datalist></label>
+      <label>ফলাফল (জিপিএ)<input name="result" value="${v("result")}" placeholder="যেমন: 4.83"></label>
+      <label>সনদের ধরন *<select name="certType" required>${opt(CERT_TYPES, c?.certType || "মূল সনদপত্র")}</select></label>
+      <label>ক্রমিক / ফাইল নম্বর<input name="serialNo" value="${v("serialNo")}" placeholder="কোথায় রাখা আছে"></label>
+      <label>বোর্ড থেকে প্রাপ্তির তারিখ<input type="date" name="receivedDate" value="${v("receivedDate")}"></label>
+      <label class="full">মন্তব্য<textarea name="note" rows="2">${v("note")}</textarea></label>
+      ${c ? "" : `<label class="check full"><input type="checkbox" name="alsoMarks"> এই শিক্ষার্থীর <b>নম্বরপত্র (মার্কশিট)</b>-ও একসাথে যোগ করুন</label>`}
+      <div class="full form-actions"><button type="button" class="btn btn-ghost" data-cancel>বাতিল</button><button class="btn btn-primary" type="submit">সংরক্ষণ করুন</button></div>
+    </form>`, { wide: true });
+  const f = $("form", m.el);
+  $("[data-cancel]", f).onclick = m.close;
+  f.addEventListener("submit", async e => {
+    e.preventDefault(); if (!f.reportValidity()) return;
+    const d = Object.fromEntries(["studentName", "studentNameEn", "fatherName", "motherName", "exam", "passYear", "roll", "regNo", "group", "result", "certType", "serialNo", "receivedDate", "note"].map(k => [k, String(f.elements[k].value).trim()]));
+    ["passYear", "roll", "regNo", "result"].forEach(k => d[k] = toLatin(d[k]));
+    const b = f.querySelector("[type=submit]"); b.disabled = true;
+    try {
+      if (c) await store.update("certificates", c.id, { ...d, updatedAt: Date.now() });
+      else {
+        await store.add("certificates", { ...d, status: "available", createdAt: Date.now(), createdBy: USER?.email || "" });
+        if (f.elements.alsoMarks?.checked && d.certType !== "নম্বরপত্র (মার্কশিট)") await store.add("certificates", { ...d, certType: "নম্বরপত্র (মার্কশিট)", status: "available", createdAt: Date.now(), createdBy: USER?.email || "" });
+      }
+      toast("সংরক্ষিত হয়েছে"); m.close(); done();
+    } catch (err) { toast("সংরক্ষণ ব্যর্থ: " + err.message, "err"); b.disabled = false; }
+  });
+}
+
+/** Hand a certificate over: record who received it. */
+function giveCert(c, done, S, USER) {
+  const m = modal(`<h2 class="modal-title">সনদ বিতরণ — গ্রহীতার তথ্য</h2>
+    <div class="cert-sum">${icon("award")}<div><b>${esc(c.studentName)}</b><span>${esc(c.exam)} ${esc(bnNum(c.passYear))} · ${esc(c.certType)}${c.roll ? " · রোল " + esc(bnNum(c.roll)) : ""}</span></div></div>
+    <form class="form-grid admin-form">
+      <label>গ্রহীতা *<select name="receiverRelation" required>${opt(RECEIVER_REL, "শিক্ষার্থী নিজে")}</select></label>
+      <label>গ্রহীতার নাম *<input name="receiverName" required value="${esc(c.studentName)}"></label>
+      <label>মোবাইল নম্বর *<input name="receiverPhone" type="tel" required pattern="(01[3-9][0-9]{8})|(০১[৩-৯][০-৯]{8})" placeholder="01XXXXXXXXX" title="১১ অঙ্কের মোবাইল নম্বর"></label>
+      <label>জাতীয় পরিচয়পত্র নম্বর (NID)<input name="receiverNid" inputmode="numeric" maxlength="17" placeholder="১০, ১৩ বা ১৭ অঙ্ক"></label>
+      <label class="full">ঠিকানা<input name="receiverAddress"></label>
+      <label>বিতরণের তারিখ *<input type="date" name="deliveredAt" required value="${today()}"></label>
+      <label>বিতরণকারী<input name="deliveredBy" value="${esc(USER?.name || USER?.email || "")}"></label>
+      <label class="full">মন্তব্য<input name="receiverNote" placeholder="যেমন: অভিভাবকের অনুমতিপত্রসহ গ্রহণ করেছেন"></label>
+      <label class="check full"><input type="checkbox" name="printNow" checked> সংরক্ষণের পর প্রাপ্তি স্বীকার রসিদ প্রিন্ট করুন</label>
+      <div class="full form-actions"><button type="button" class="btn btn-ghost" data-cancel>বাতিল</button><button class="btn btn-ok" type="submit">${icon("check")}বিতরণ সম্পন্ন করুন</button></div>
+    </form>`, { wide: true });
+  const f = $("form", m.el);
+  $("[data-cancel]", f).onclick = m.close;
+  // "শিক্ষার্থী নিজে" → the student's own name; otherwise the father's / mother's name when known
+  f.receiverRelation.addEventListener("change", () => {
+    const r = f.receiverRelation.value, n = f.receiverName;
+    n.value = r === "শিক্ষার্থী নিজে" ? c.studentName : r === "পিতা" ? (c.fatherName || "") : r === "মাতা" ? (c.motherName || "") : "";
+    if (!n.value) n.focus();
+  });
+  f.addEventListener("submit", async e => {
+    e.preventDefault(); if (!f.reportValidity()) return;
+    const d = { status: "distributed", receiverRelation: f.receiverRelation.value, receiverName: f.receiverName.value.trim(), receiverPhone: toLatin(f.receiverPhone.value), receiverNid: toLatin(f.receiverNid.value),
+      receiverAddress: f.receiverAddress.value.trim(), deliveredAt: f.deliveredAt.value, deliveredBy: f.deliveredBy.value.trim(), receiverNote: f.receiverNote.value.trim(), deliveredLoggedBy: USER?.email || "", updatedAt: Date.now() };
+    const b = f.querySelector("[type=submit]"); b.disabled = true;
+    try { await store.update("certificates", c.id, d); toast("সনদ বিতরণ সম্পন্ন হয়েছে"); m.close(); if (f.printNow.checked) printReceipt({ ...c, ...d }, S); done(); }
+    catch (err) { toast("সংরক্ষণ ব্যর্থ: " + err.message, "err"); b.disabled = false; }
+  });
+}
+
+/** Full details of one certificate, with undo for a wrong hand-over entry. */
+function viewCert(c, done, S, USER) {
+  const kv = rows => `<table class="table kv">${rows.filter(r => r[1]).map(([k, v]) => `<tr><th>${k}</th><td>${esc(v)}</td></tr>`).join("")}</table>`;
+  const m = modal(`<h2 class="modal-title">${esc(c.studentName)}</h2>
+    <p>${isOut(c) ? `<span class="badge no">বিতরণ হয়েছে</span>` : `<span class="badge ok">প্রতিষ্ঠানে আছে</span>`}</p>
+    <div class="stu-grid">
+      <section><h4>সনদের তথ্য</h4>${kv([["সনদের ধরন", c.certType], ["পরীক্ষা", c.exam], ["পাসের সাল", bnNum(c.passYear)], ["রোল", c.roll], ["রেজিস্ট্রেশন", c.regNo], ["বিভাগ", c.group], ["ফলাফল", c.result], ["পিতার নাম", c.fatherName], ["মাতার নাম", c.motherName], ["ক্রমিক / ফাইল", c.serialNo], ["বোর্ড থেকে প্রাপ্তি", c.receivedDate ? fmtDate(c.receivedDate) : ""], ["মন্তব্য", c.note]])}</section>
+      ${isOut(c) ? `<section><h4>গ্রহীতার তথ্য</h4>${kv([["গ্রহীতা", c.receiverRelation], ["নাম", c.receiverName], ["মোবাইল", c.receiverPhone], ["NID", c.receiverNid], ["ঠিকানা", c.receiverAddress], ["বিতরণের তারিখ", c.deliveredAt ? fmtDate(c.deliveredAt) : ""], ["বিতরণকারী", c.deliveredBy], ["মন্তব্য", c.receiverNote]])}</section>` : ""}
+    </div>
+    <div class="form-actions">${isOut(c) ? `<button class="btn btn-ghost" data-undo>বিতরণ বাতিল করুন</button><span class="spacer"></span><button class="btn btn-primary" data-receipt>${icon("printer")}রসিদ প্রিন্ট</button>` : `<span class="spacer"></span><button class="btn btn-ok" data-give>${icon("check")}বিতরণ করুন</button>`}</div>`, { wide: true });
+  $("[data-receipt]", m.el)?.addEventListener("click", () => printReceipt(c, S));
+  $("[data-give]", m.el)?.addEventListener("click", () => { m.close(); giveCert(c, done, S, USER); });
+  $("[data-undo]", m.el)?.addEventListener("click", async () => {
+    if (!confirm("ভুল করে বিতরণ লেখা হয়েছিল? সনদটি আবার \"প্রতিষ্ঠানে আছে\" হিসেবে দেখানো হবে।")) return;
+    await store.update("certificates", c.id, { status: "available", receiverName: "", receiverRelation: "", receiverPhone: "", receiverNid: "", receiverAddress: "", deliveredAt: "", deliveredBy: "", receiverNote: "", updatedAt: Date.now() });
+    toast("বিতরণ বাতিল করা হয়েছে"); m.close(); done();
+  });
+}
+
+function importCerts(done) {
+  const m = modal(`<h2 class="modal-title">সনদ তালিকা CSV আমদানি</h2>
+    <p>বোর্ড থেকে আসা সনদের তালিকা Excel-এ তৈরি করে <b>CSV (UTF-8)</b> হিসেবে সেভ করুন। কলাম: <code>${CSV_COLS.join(", ")}</code>। <code>studentName</code> ও <code>passYear</code> আবশ্যক।<br>exam: ${CERT_EXAMS.join(", ")} · certType: ${CERT_TYPES.join(", ")}</p>
+    <p><button class="btn btn-sm btn-ghost" id="tpl">${icon("download")}টেমপ্লেট ডাউনলোড</button></p>
+    <input type="file" accept=".csv,text/csv" id="csvFile"><div id="csvPrev"></div>
+    <div class="form-actions"><button class="btn btn-primary" id="doImp" disabled>আমদানি করুন</button></div>`, { wide: true });
+  let rows = [];
+  $("#tpl", m.el).onclick = () => downloadFile("certificates-template.csv", toCSV([{ studentName: "মোঃ উদাহরণ", fatherName: "মোঃ পিতা", exam: "দাখিল", passYear: new Date().getFullYear() - 1, roll: "123456", regNo: "1234567890", group: "সাধারণ", result: "4.50", certType: "মূল সনদপত্র", serialNo: "ফাইল-১", receivedDate: "", note: "" }], CSV_COLS.map(k => [k, r => r[k]])), "text/csv");
+  $("#csvFile", m.el).onchange = async e => {
+    const p = parseCSV(await e.target.files[0].text()), head = p[0].map(h => h.trim());
+    rows = p.slice(1).map(r => Object.fromEntries(head.map((h, i) => [h, (r[i] || "").trim()]))).filter(r => r.studentName && /^\d{4}$/.test(toLatin(r.passYear)));
+    $("#csvPrev", m.el).innerHTML = `<p>${bnNum(rows.length)}টি সঠিক সারি পাওয়া গেছে (মোট ${bnNum(p.length - 1)})।</p>`;
+    $("#doImp", m.el).disabled = !rows.length;
+  };
+  $("#doImp", m.el).onclick = async () => {
+    const t = Date.now();
+    const items = rows.map((r, i) => ({ col: "certificates", id: `C${t.toString(36)}${i.toString(36).padStart(3, "0")}`, data: { ...Object.fromEntries(CSV_COLS.map(k => [k, r[k] || ""])), passYear: toLatin(r.passYear), roll: toLatin(r.roll), regNo: toLatin(r.regNo), exam: r.exam || "দাখিল", certType: r.certType || "মূল সনদপত্র", status: "available", createdAt: t + i } }));
+    try { await store.batchSet(items); toast(`${bnNum(items.length)}টি সনদ যুক্ত হয়েছে`); m.close(); done(); } catch (err) { toast(err.message, "err"); }
+  };
+}
+
+const PRINT_HEAD = (title, S) => `<!doctype html><html lang="bn"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(title)}</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans:wght@400;600;700&family=Noto+Serif+Bengali:wght@400;600;700&display=swap">
+<style>body{font-family:"Noto Sans","SutonnyOMJ","Noto Serif Bengali",sans-serif;color:#111;margin:0;padding:12mm;font-size:11pt}
+.hd{display:flex;align-items:center;gap:4mm;border-bottom:2px solid #162c55;padding-bottom:3mm;margin-bottom:5mm}.hd svg{width:16mm;height:16mm}.hd h1{margin:0;font-size:16pt;color:#162c55}.hd p{margin:0;font-size:9pt;color:#444}
+h2{text-align:center;margin:2mm 0 5mm;font-size:13pt}table{width:100%;border-collapse:collapse}th,td{border:1px solid #999;padding:2mm 3mm;text-align:left;vertical-align:top}th{background:#f1f3f6;font-weight:600}
+.sign{display:flex;justify-content:space-between;gap:10mm;margin-top:22mm}.sign span{flex:1;border-top:1px solid #333;padding-top:1.5mm;text-align:center;font-size:10pt}
+.copy{border:1px dashed #999;padding:6mm;margin-bottom:8mm;page-break-inside:avoid}.tag{float:right;font-size:9pt;border:1px solid #162c55;color:#162c55;padding:.5mm 3mm;border-radius:3mm}
+@media print{body{padding:6mm}.np{display:none}.copy{padding:4mm;margin-bottom:5mm}.copy th,.copy td{padding:1mm 2.5mm;font-size:9.5pt}.copy .sign{margin-top:12mm}.copy .hd{margin-bottom:2mm}.copy h2{margin:1mm 0 3mm}}</style></head><body>
+<div class="np" style="text-align:center;margin-bottom:6mm"><button onclick="print()" style="font:inherit;padding:6px 18px">প্রিন্ট করুন</button></div>`;
+const PRINT_TOP = S => `<div class="hd">${LOGO_SVG}<div><h1>${esc(S.nameBn)}</h1><p>${esc(S.nameEn || "")}${S.address ? " · " + esc(S.address) : ""}${S.eiin ? " · EIIN: " + esc(S.eiin) : ""}</p></div></div>`;
+function openPrint(html) {
+  const w = window.open("", "_blank"); if (!w) { toast("প্রিন্ট পাতা খুলতে পপ-আপ চালু করুন", "err"); return; }
+  w.document.write(html + `<script>(document.fonts?document.fonts.ready:Promise.resolve()).then(()=>setTimeout(()=>print(),300))<\/script></body></html>`); w.document.close();
+}
+/** Receipt in two copies: one for the office file, one for the receiver. */
+function printReceipt(c, S) {
+  const t = r => `<tr><th style="width:38%">${r[0]}</th><td>${esc(r[1] || "—")}</td></tr>`;
+  const copy = who => `<div class="copy"><span class="tag">${who}</span>${PRINT_TOP(S)}<h2>সনদ প্রাপ্তি স্বীকার রসিদ</h2>
+    <table>${[["শিক্ষার্থীর নাম", c.studentName], ["পিতার নাম", c.fatherName], ["পরীক্ষা ও সাল", `${c.exam || ""} ${bnNum(c.passYear || "")}`], ["রোল / রেজিস্ট্রেশন", [c.roll && bnNum(c.roll), c.regNo && bnNum(c.regNo)].filter(Boolean).join(" / ")], ["সনদের ধরন", c.certType],
+      ["গ্রহীতার নাম", c.receiverName], ["শিক্ষার্থীর সাথে সম্পর্ক", c.receiverRelation], ["মোবাইল", c.receiverPhone], ["NID", c.receiverNid], ["ঠিকানা", c.receiverAddress], ["বিতরণের তারিখ", c.deliveredAt ? fmtDate(c.deliveredAt) : ""], ["বিতরণকারী", c.deliveredBy]].map(t).join("")}</table>
+    <p style="font-size:10pt;margin-top:4mm">আমি উপরোক্ত সনদটি বুঝে পেলাম।</p>
+    <div class="sign"><span>গ্রহীতার স্বাক্ষর ও তারিখ</span><span>বিতরণকারীর স্বাক্ষর</span><span>অধ্যক্ষের স্বাক্ষর ও সীল</span></div></div>`;
+  openPrint(PRINT_HEAD("সনদ প্রাপ্তি রসিদ — " + c.studentName, S) + copy("অফিস কপি") + copy("গ্রহীতার কপি"));
+}
+function printRegister(list, S) {
+  if (!list.length) return toast("তালিকায় কোনো সনদ নেই", "err");
+  openPrint(PRINT_HEAD("সনদ বিতরণ রেজিস্টার", S).replace("@media print{", "@page{size:A4 landscape;margin:8mm}td,th{font-size:9pt}@media print{") + PRINT_TOP(S) + `<h2>সনদ বিতরণ রেজিস্টার</h2>
+    <table><thead><tr><th>ক্রম</th><th>শিক্ষার্থী / পিতা</th><th>পরীক্ষা, সাল</th><th>রোল / রেজি.</th><th>সনদের ধরন</th><th>অবস্থা</th><th>গ্রহীতা (সম্পর্ক)</th><th>মোবাইল / NID</th><th>তারিখ</th><th>গ্রহীতার স্বাক্ষর</th></tr></thead><tbody>
+    ${list.map((c, i) => `<tr><td>${bnNum(i + 1)}</td><td>${esc(c.studentName)}<br><small>${esc(c.fatherName || "")}</small></td><td>${esc(c.exam || "")} ${esc(bnNum(c.passYear || ""))}</td><td>${esc(bnNum(c.roll || ""))}<br><small>${esc(bnNum(c.regNo || ""))}</small></td><td>${esc(c.certType || "")}</td><td>${isOut(c) ? "বিতরণ হয়েছে" : "প্রতিষ্ঠানে আছে"}</td><td>${esc(c.receiverName || "")}${c.receiverRelation ? ` (${esc(c.receiverRelation)})` : ""}</td><td>${esc(c.receiverPhone || "")}<br><small>${esc(c.receiverNid || "")}</small></td><td>${c.deliveredAt ? fmtDate(c.deliveredAt) : ""}</td><td style="min-width:28mm"></td></tr>`).join("")}</tbody></table>`);
+}

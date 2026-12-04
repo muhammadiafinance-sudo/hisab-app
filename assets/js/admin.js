@@ -2,6 +2,7 @@
 import { $, $$, esc, safeUrl, bnNum, fmtDate, CLASSES, GROUPS, EXAMS, NOTICE_CATS, DEFAULT_SUBJECTS, subjectsFor, normSubject, defaultPass, computeResult, toast, modal, avatar, downloadFile, toCSV, parseCSV, LOGO_SVG, icon, hydrateIcons, BANKS, RELATIONS, onStipend, joinAddress } from "./common.js";
 import * as store from "./store.js";
 import { screenSheet, printSheets } from "./marksheet.js";
+import { certificatesView } from "./certificates.js";
 import { openStaffForm, printStaffForms, exportStaffCSV, staffProgress, STAFF_DOCS, STAFF_EXTRA } from "./staff.js";
 
 let STAFF = {}; // teacherId → private staff record (admin only)
@@ -105,6 +106,7 @@ const SECTIONS = [
   ["admissions", "inbox", "ভর্তি আবেদন"],
   ["students", "cap", "শিক্ষার্থী"],
   ["stipend", "wallet", "উপবৃত্তি"],
+  ["certificates", "award", "সনদ বিতরণ"],
   ["teachers", "users", "শিক্ষক ও কমিটি"],
   ["events", "calendar", "অনুষ্ঠান / ক্যালেন্ডার"],
   ["routines", "clock", "রুটিন"],
@@ -662,6 +664,7 @@ function printIdCards(list) {
 
 // ===================================================================== Views
 const VIEWS = {
+  certificates: () => certificatesView(view(), { S, USER }),
   async dashboard() {
     const cols = ["students", "admissions", "notices", "results", "teachers", "messages"];
     const data = Object.fromEntries(await Promise.all(cols.map(async c => [c, await store.list(c)])));
