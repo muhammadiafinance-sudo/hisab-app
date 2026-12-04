@@ -8,19 +8,44 @@ const FB_VER = "10.14.1";
 const fbConfigured = !Object.values(FIREBASE).some(v => !v || String(v).includes("YOUR_"));
 
 export let MODE = "none";
+// Remember a Firebase host for a week so later page loads skip the PHP probe
+// and start loading the SDK at once.
+const MODE_KEY = "siam_mode";
+function rememberedMode() {
+  try { const m = JSON.parse(localStorage.getItem(MODE_KEY)); return m && Date.now() - m.t < 7 * 864e5 ? m.mode : null; } catch { return null; }
+}
 async function detect() {
   if (BACKEND === "firebase") return MODE = fbConfigured ? "firebase" : "none";
+  if (BACKEND === "auto" && fbConfigured && rememberedMode() === "firebase") { queueMicrotask(fb); return MODE = "firebase"; }
   if (BACKEND === "auto" || BACKEND === "php") {
     try {
       const ctl = new AbortController(); const t = setTimeout(() => ctl.abort(), 5000);
       const r = await fetch(API_URL + "?a=ping", { signal: ctl.signal, cache: "no-store", credentials: "same-origin" });
       clearTimeout(t);
       const j = await r.json();
-      if (j?.ok && j.data?.backend === "php") return MODE = "api";
+      if (j?.ok && j.data?.backend === "php") { try { localStorage.removeItem(MODE_KEY); } catch { } return MODE = "api"; }
     } catch { /* not a PHP host (e.g. GitHub Pages) */ }
     if (BACKEND === "php") console.warn("PHP backend not reachable at", API_URL);
   }
+  if (fbConfigured) try { localStorage.setItem(MODE_KEY, JSON.stringify({ mode: "firebase", t: Date.now() })); } catch { }
   return MODE = fbConfigured ? "firebase" : "none";
+}
+
+// Public pages show the last copy of public data instantly (stale-while-revalidate):
+// the saved copy renders at once and a fresh copy is fetched for the next view.
+// The admin portal always reads live data, and any admin write clears the saved copies.
+const PUBLIC_PAGE = typeof location !== "undefined" && !/admin\.html$/.test(location.pathname);
+const CK = "siam_c_";
+function swr(key, fetcher) {
+  if (!PUBLIC_PAGE) return fetcher();
+  let cached = null;
+  try { cached = JSON.parse(localStorage.getItem(CK + key)); } catch { }
+  const fresh = fetcher().then(d => { try { localStorage.setItem(CK + key, JSON.stringify({ t: Date.now(), d })); } catch { } return d; });
+  if (cached && Date.now() - cached.t < 7 * 864e5) { fresh.catch(() => { }); return Promise.resolve(cached.d); }
+  return fresh;
+}
+function clearCache() {
+  try { Object.keys(localStorage).filter(k => k.startsWith(CK)).forEach(k => localStorage.removeItem(k)); } catch { }
 }
 const noBackend = () => new Error("সার্ভারের সাথে সংযোগ নেই। নিজস্ব সার্ভার (PHP) বা Firebase কনফিগারেশন ঠিক আছে কিনা দেখুন।");
 /** Resolves once the back end is known. Every function below awaits it. */
@@ -60,7 +85,11 @@ export function resultId(year, exam, className, roll) {
 }
 
 /** list(col, {publicOnly, where:{field:value}}) → array of {id,...} newest first */
-export async function list(col, opt = {}) {
+export function list(col, opt = {}) {
+  if (opt.publicOnly && !opt.where) return swr("l_" + col, () => listLive(col, opt));
+  return listLive(col, opt);
+}
+async function listLive(col, opt) {
   await ready;
   let out;
   if (MODE === "api") {
@@ -90,7 +119,7 @@ export async function get(col, id) {
 }
 
 export async function set(col, id, data, merge = false) {
-  await ready;
+  await ready; clearCache();
   if (MODE === "api") return api("set", { col, id, data, merge });
   if (MODE === "firebase") {
     const { fs, D } = await fb();
@@ -101,7 +130,7 @@ export async function set(col, id, data, merge = false) {
 }
 
 export async function add(col, data) {
-  await ready;
+  await ready; clearCache();
   data = { createdAt: Date.now(), ...data };
   if (MODE === "api") return api("add", { col, data });
   if (MODE === "firebase") {
@@ -112,7 +141,7 @@ export async function add(col, data) {
 }
 
 export async function update(col, id, data) {
-  await ready;
+  await ready; clearCache();
   if (MODE === "api") { await api("update", { col, id, data }); return; }
   if (MODE === "firebase") {
     const { fs, D } = await fb();
@@ -122,7 +151,7 @@ export async function update(col, id, data) {
 }
 
 export async function remove(col, id) {
-  await ready;
+  await ready; clearCache();
   if (MODE === "api") { await api("remove", { col, id }); return; }
   if (MODE === "firebase") {
     const { fs, D } = await fb();
@@ -133,7 +162,7 @@ export async function remove(col, id) {
 
 /** Write many docs at once: items = [{col,id,data}] */
 export async function batchSet(items) {
-  await ready;
+  await ready; clearCache();
   if (MODE === "api") {
     for (let i = 0; i < items.length; i += 500) await api("batch", { items: items.slice(i, i + 500) });
     return;
@@ -155,7 +184,7 @@ let settingsCache = null;
 export async function getSettings(fresh = false) {
   if (settingsCache && !fresh) return settingsCache;
   let s = null;
-  try { s = await get("settings", "main"); } catch (e) { console.warn(e); }
+  try { s = await swr("settings", () => get("settings", "main")); } catch (e) { console.warn(e); }
   settingsCache = { ...DEFAULT_SETTINGS, ...(s || {}) };
   delete settingsCache.id;
   return settingsCache;
