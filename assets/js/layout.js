@@ -19,12 +19,18 @@ export function headerHTML(S, page) {
   return `
   <div class="topbar"><div class="container topbar-in">
     <span class="tb-left"><span data-s="phone-line"></span><span data-s="email-line"></span></span>
-    <span class="tb-right"><a href="admission.html" class="tb-cta">ভর্তি আবেদন</a><a href="admin.html" class="tb-admin">${icon("lock")}<span data-en="Admin Portal">অ্যাডমিন পোর্টাল</span></a><button class="lang-btn" id="langBtn" type="button" data-no-tr>English</button></span>
+    <span class="tb-right"><a href="admin.html" class="tb-admin">${icon("lock", "sm")}<span data-en="Admin Portal">অ্যাডমিন পোর্টাল</span></a><span class="tb-sep" aria-hidden="true"></span><button class="lang-btn" id="langBtn" type="button" data-lang-toggle data-no-tr>English</button></span>
   </div></div>
   <header class="site-header"><div class="container header-in">
-    <a class="brand" href="index.html">${LOGO_SVG}<span><strong data-s="nameBn">${esc(S.nameBn)}</strong><small data-s="nameEn">${esc(S.nameEn)}</small></span></a>
-    <button class="menu-btn" id="menuBtn" type="button" aria-label="মেনু" aria-expanded="false"><span></span><span></span><span></span></button>
-    <nav class="main-nav" id="mainNav" aria-label="প্রধান মেনু">${NAV.map(([h, k, bn, en]) => `<a href="${h}" class="${k === page ? "active" : ""}" data-en="${en}">${bn}</a>`).join("")}</nav>
+    <a class="brand" href="index.html">${LOGO_SVG}<span class="brand-txt"><strong data-s="nameBn">${esc(S.nameBn)}</strong><small data-s="nameEn">${esc(S.nameEn)}</small></span></a>
+    <nav class="main-nav" id="mainNav" aria-label="প্রধান মেনু">${NAV.map(([h, k, bn, en]) => `<a href="${h}" class="${k === page ? "active" : ""}"${k === page ? ' aria-current="page"' : ""} data-en="${en}">${bn}</a>`).join("")}
+      <div class="nav-extra"><a class="btn btn-gold btn-block" href="admission.html"><span data-en="Apply now">ভর্তি আবেদন</span></a><a class="nav-admin" href="admin.html">${icon("lock", "sm")}<span data-en="Admin Portal">অ্যাডমিন পোর্টাল</span></a></div>
+    </nav>
+    <div class="header-actions">
+      <a class="btn btn-gold hdr-cta" href="admission.html"><span data-en="Apply now">ভর্তি আবেদন</span></a>
+      <button class="lang-btn lang-mini" type="button" data-lang-toggle data-short data-no-tr aria-label="View in English">EN</button>
+      <button class="menu-btn" id="menuBtn" type="button" aria-label="মেনু" aria-expanded="false" aria-controls="mainNav"><span></span><span></span><span></span></button>
+    </div>
   </div></header>
   <div class="ticker" id="ticker" hidden><div class="container ticker-in"><b data-en="Latest">সর্বশেষ</b><div class="ticker-track"><div class="ticker-move" id="tickerMove"></div></div></div></div>`;
 }

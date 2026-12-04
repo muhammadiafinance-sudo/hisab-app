@@ -42,17 +42,23 @@ function renderLayout() {
   fit(); document.fonts?.ready.then(fit);
   let rt; addEventListener("resize", () => { cancelAnimationFrame(rt); rt = requestAnimationFrame(fit); });
 
-  const btn = $("#menuBtn"), nav = $("#mainNav");
-  btn?.addEventListener("click", () => { const o = nav.classList.toggle("open"); btn.setAttribute("aria-expanded", o); });
+  // Mobile menu: a panel under the header; closes on Escape, on a tap outside or on a link.
+  const btn = $("#menuBtn"), nav = $("#mainNav"), root = document.documentElement;
+  const setMenu = o => { nav?.classList.toggle("open", o); root.classList.toggle("menu-open", o); btn?.setAttribute("aria-expanded", o); };
+  btn?.addEventListener("click", () => setMenu(!nav.classList.contains("open")));
+  document.addEventListener("keydown", e => { if (e.key === "Escape" && nav?.classList.contains("open")) { setMenu(false); btn.focus(); } });
+  document.addEventListener("click", e => { if (nav?.classList.contains("open") && !e.target.closest("#mainNav, #menuBtn")) setMenu(false); });
+  nav?.addEventListener("click", e => { if (e.target.closest("a")) setMenu(false); });
+  addEventListener("resize", () => { if (nav?.classList.contains("open") && getComputedStyle(btn).display === "none") setMenu(false); });
   setupLang();
 }
 
 function applyLang() {
   if (isEn()) $$("[data-en]").forEach(el => { el.textContent = el.dataset.en; });
-  const b = $("#langBtn"); if (b) { b.textContent = isEn() ? "বাংলা" : "English"; b.setAttribute("data-no-tr", ""); b.setAttribute("aria-label", isEn() ? "বাংলায় দেখুন" : "View in English"); }
+  $$("[data-lang-toggle]").forEach(b => { b.textContent = "short" in b.dataset ? (isEn() ? "বাং" : "EN") : (isEn() ? "বাংলা" : "English"); b.setAttribute("data-no-tr", ""); b.setAttribute("aria-label", isEn() ? "বাংলায় দেখুন" : "View in English"); });
 }
 function setupLang() {
-  $("#langBtn")?.addEventListener("click", () => setLang(isEn() ? "bn" : "en"));
+  $$("[data-lang-toggle]").forEach(b => b.addEventListener("click", () => setLang(isEn() ? "bn" : "en")));
   applyLang();
 }
 
@@ -146,7 +152,7 @@ const pages = {
       const up = ev.filter(e => (e.date || "") >= today).sort((a, b) => a.date.localeCompare(b.date)).slice(0, 4);
       $("#homeEvents").innerHTML = up.length ? up.map(eventItem).join("") : empty("আসন্ন কোনো অনুষ্ঠান নেই।");
       const pics = g.filter(x => !x.slider).concat(g.filter(x => x.slider));
-      $("#homeGallery").innerHTML = pics.length ? pics.slice(0, 8).map(galleryItem).join("") : empty("গ্যালারিতে ছবি যোগ করা হলে এখানে দেখা যাবে।");
+      $("#homeGallery").innerHTML = pics.length ? pics.slice(0, 5).map(galleryItem).join("") : empty("গ্যালারিতে ছবি যোগ করা হলে এখানে দেখা যাবে।");
       bindGallery(g);
     } catch (e) { $("#homeNotices").innerHTML = errBox(e); }
 
@@ -233,6 +239,7 @@ const pages = {
 
   async admission() {
     const f = $("#admForm"), E = f.elements;
+    formSteps(f);
     $("#admInfo").textContent = S.admissionInfo;
     $("#admSession").textContent = bnNum(S.admissionSession);
     $("#admLast").textContent = S.admissionLastDate ? fmtDate(S.admissionLastDate) : "অফিসে যোগাযোগ করুন";
@@ -595,6 +602,25 @@ function heroSlider(images) {
   $("#heroSlides").addEventListener("touchend", e => { if (x0 === null) return; const dx = e.changedTouches[0].clientX - x0; if (Math.abs(dx) > 50) { go(i + (dx < 0 ? 1 : -1)); play(); } x0 = null; });
   document.addEventListener("visibilitychange", () => document.hidden ? stop() : play());
   go(0); play();
+}
+
+/** Admission form: step bar that shows which section is on screen and
+    ticks off each section once its required fields are filled. */
+function formSteps(f) {
+  const steps = $$(".form-steps a", f), secs = $$("fieldset[data-step]", f);
+  if (!steps.length) return;
+  const mark = () => steps.forEach(a => {
+    const req = secs.filter(s => s.dataset.step === a.dataset.step).flatMap(s => $$("[required]", s)).filter(el => !el.disabled && !el.closest("[hidden]"));
+    a.classList.toggle("done", req.length > 0 && req.every(el => el.type === "checkbox" ? el.checked : String(el.value).trim() && el.checkValidity()));
+  });
+  f.addEventListener("input", mark); f.addEventListener("change", mark); mark();
+  const setCur = n => steps.forEach(a => { const on = a.dataset.step === n; a.classList.toggle("current", on); if (on) a.setAttribute("aria-current", "step"); else a.removeAttribute("aria-current"); });
+  setCur("1");
+  if ("IntersectionObserver" in window) {
+    const io = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) { setCur(e.target.dataset.step); const a = steps.find(x => x.classList.contains("current")); a?.parentElement.scrollTo?.({ left: a.offsetLeft - 16, behavior: "smooth" }); } }), { rootMargin: "-35% 0px -60% 0px" });
+    secs.forEach(s => io.observe(s));
+  }
+  steps.forEach(a => a.addEventListener("click", e => { e.preventDefault(); const t = $(a.getAttribute("href")); t?.scrollIntoView({ behavior: reduceMotion ? "auto" : "smooth", block: "start" }); t?.querySelector("input:not([type=file]):not([type=checkbox]),select")?.focus({ preventScroll: true }); }));
 }
 
 /** Fade sections in as they scroll into view. */

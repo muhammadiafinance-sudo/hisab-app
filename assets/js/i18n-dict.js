@@ -2,6 +2,12 @@
 // Keys must match the Bangla text exactly as it appears on the page.
 // To translate something new, add a line here.
 export const DICT = {
+  // ---------------------------------------------------------------- Redesign (2026)
+  "দ্বীনি ও আধুনিক শিক্ষার সমন্বয়": "Islamic and modern education, together",
+  "আবেদনের অবস্থা জানুন": "Check application status",
+  "অভিভাবক": "Parents",
+  "চিহ্নিত ঘরগুলো অবশ্যই পূরণ করতে হবে।": "marked fields are required.",
+  "ফরমের ধাপ": "Form steps",
   // ---------------------------------------------------------------- Institution & layout
   "সিংচাপইড় ইসলামিয়া আলিম মাদ্রাসা": "Singchapair Islamia Alim Madrasha",
   "সিংচাপইড় ইসলামিয়া": "Singchapair Islamia",
