@@ -8,6 +8,8 @@ export const DICT = {
   "অভিভাবক": "Parents",
   "চিহ্নিত ঘরগুলো অবশ্যই পূরণ করতে হবে।": "marked fields are required.",
   "ফরমের ধাপ": "Form steps",
+  "আগের ধাপ": "Back",
+  "পরের ধাপ": "Next",
   // ---------------------------------------------------------------- Institution & layout
   "সিংচাপইড় ইসলামিয়া আলিম মাদ্রাসা": "Singchapair Islamia Alim Madrasha",
   "সিংচাপইড় ইসলামিয়া": "Singchapair Islamia",

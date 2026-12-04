@@ -12,7 +12,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Hind+Siliguri:wght@400;500;600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="assets/css/style.css?v=571897a4">
+<link rel="stylesheet" href="assets/css/style.css?v=0782e55a">
 <script>document.documentElement.classList.add('js');try{if(localStorage.getItem('siam_lang')==='en')document.documentElement.lang='en'}catch(e){}</script>
 </head>
 <body data-page="admission">
@@ -140,6 +140,11 @@
           <label class="check"><input type="checkbox" name="agree" required> আমি নিশ্চিত করছি যে প্রদত্ত সকল তথ্য সঠিক।</label>
           <button class="btn btn-primary btn-lg" type="submit">আবেদন জমা দিন</button>
         </div>
+        <div class="wiz-nav">
+          <button type="button" class="btn btn-ghost" id="wizPrev"><i data-icon="arrowLeft" class="sm"></i><span>আগের ধাপ</span></button>
+          <span class="wiz-count" id="wizCount" aria-live="polite"></span>
+          <button type="button" class="btn btn-primary" id="wizNext"><span>পরের ধাপ</span><i data-icon="arrowRight" class="sm"></i></button>
+        </div>
       </form>
     </div>
   </div>
@@ -152,6 +157,6 @@
 
 </main>
 <div id="site-footer"></div>
-<script type="module" src="assets/js/site.js?v=6c7e27a7"></script>
+<script type="module" src="assets/js/site.js?v=b235a5fc"></script>
 </body>
 </html>
