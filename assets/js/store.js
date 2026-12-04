@@ -347,7 +347,20 @@ export async function changePassword(current, pw) {
     localStorage.setItem("siam_admin_pw", await sha(pw));
     return;
   }
-  throw new Error("Firebase Console থেকে পাসওয়ার্ড পরিবর্তন করুন");
+  // Firebase: confirm the current password, then set the new one.
+  if (pw.length < 8) throw new Error("পাসওয়ার্ড কমপক্ষে ৮ অক্ষরের হতে হবে");
+  const { auth, A } = await fb();
+  const u = A.currentUser;
+  if (!u) throw new Error("আবার লগইন করুন");
+  try {
+    await auth.reauthenticateWithCredential(u, auth.EmailAuthProvider.credential(u.email, current));
+    await auth.updatePassword(u, pw);
+  } catch (e) {
+    if (e.code === "auth/invalid-credential" || e.code === "auth/wrong-password") throw new Error("বর্তমান পাসওয়ার্ড ভুল");
+    if (e.code === "auth/weak-password") throw new Error("পাসওয়ার্ড খুব দুর্বল — আরও লম্বা পাসওয়ার্ড দিন");
+    if (e.code === "auth/too-many-requests") throw new Error("অনেকবার চেষ্টা হয়েছে, কিছুক্ষণ পরে আবার চেষ্টা করুন");
+    throw e;
+  }
 }
 export async function logout() {
   await ready;
