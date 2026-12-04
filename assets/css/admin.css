@@ -15,12 +15,12 @@ html:has(body.admin-body) { font-size: 106.25%; }
 .admin-body #toasts { bottom: 20px; }
 
 /* ---------------------------------------------------------------- Login / setup */
-.login-wrap { min-height: 100vh; display: grid; place-items: center; padding: 32px 16px; background: var(--subtle); }
+.login-wrap { min-height: 100vh; display: grid; grid-template-columns: minmax(0, 1fr); place-items: center; padding: 32px 16px; background: var(--subtle); }
 .login-card { width: min(420px, 100%); padding: 32px 28px; background: var(--bg); border: 1px solid var(--line); border-radius: var(--r-lg); box-shadow: var(--shadow); }
 .login-logo .logo, .login-logo img { width: 44px; height: 44px; margin-bottom: 18px; }
 .login-card h1 { margin: 0 0 4px; font-size: 1.375rem; }
 .login-card > .muted { margin: 0; font-size: .9375rem; }
-.login-card form { display: grid; gap: 14px; margin: 22px 0 18px; }
+.login-card form { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; margin: 22px 0 18px; }
 .login-card .btn { width: 100%; }
 .login-msg { margin: 0; padding: 10px 12px; font-size: .95rem; font-weight: 600; color: var(--err); background: #fef3f2; border: 1px solid #fecdca; border-radius: var(--r); }
 .login-msg:empty { display: none; }
@@ -59,7 +59,7 @@ code { padding: 1px 6px; font-family: var(--mono); font-size: .85em; background:
 .mode-pill.firebase { color: var(--ok); background: var(--ok-bg); border-color: #abefc6; }
 .admin-content { width: 100%; max-width: 1320px; padding: 28px; }
 @media (max-width: 900px) {
-  .admin-app { grid-template-columns: 1fr; }
+  .admin-app { grid-template-columns: minmax(0, 1fr); }
   .sidebar { position: fixed; inset: 0 auto 0 0; z-index: 80; width: 260px; transform: translateX(-100%); transition: transform .2s; box-shadow: var(--shadow-lg); }
   .sidebar.open { transform: none; }
   .admin-top .menu-btn { display: flex; }
@@ -93,7 +93,7 @@ code { padding: 1px 6px; font-family: var(--mono); font-size: .85em; background:
 .stat-card small { font-size: .8125rem; color: var(--muted); }
 .quick-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 16px; }
 .dash-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
-@media (max-width: 1000px) { .dash-grid { grid-template-columns: 1fr; } }
+@media (max-width: 1000px) { .dash-grid { grid-template-columns: minmax(0, 1fr); } }
 .panel { margin-bottom: 16px; padding: 20px; background: var(--bg); border: 1px solid var(--line); border-radius: var(--r-lg); box-shadow: var(--shadow); }
 .panel h3 { margin-bottom: 14px; font-size: 1rem; }
 .panel h4 { margin: 20px 0 10px; font-size: .9375rem; }
@@ -138,7 +138,7 @@ code { padding: 1px 6px; font-family: var(--mono); font-size: .85em; background:
 .adm-view { display: flex; align-items: center; gap: 18px; margin-bottom: 4px; }
 .adm-view p { display: flex; align-items: center; gap: 8px; margin: 0; }
 .adm-form { margin-top: 18px; padding: 16px; background: var(--subtle); border: 1px solid var(--line); border-radius: var(--r-lg); }
-.msg-list { display: grid; gap: 10px; }
+.msg-list { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; }
 .msg { padding: 16px 18px; background: var(--bg); border: 1px solid var(--line); border-radius: var(--r-lg); box-shadow: var(--shadow); }
 .msg.new { border-left: 3px solid var(--brand); }
 .msg-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 12px; font-size: .9375rem; }
@@ -154,7 +154,7 @@ code { padding: 1px 6px; font-family: var(--mono); font-size: .85em; background:
 .edu-table th, .edu-table td { padding: 6px 8px; }
 .edu-table tbody th { width: 30%; font-weight: 600; color: var(--text-2); background: var(--subtle); }
 .edu-table input { min-height: 38px; }
-.doc-list { display: grid; gap: 8px; }
+.doc-list { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; }
 .doc-row { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1.6fr) auto; gap: 12px; align-items: center; padding: 10px 12px; border: 1px solid var(--line); border-radius: var(--r); background: var(--bg); }
 .doc-label { font-weight: 600; font-size: .9rem; }
 .doc-label input { width: 100%; font-weight: 600; }
@@ -167,7 +167,7 @@ code { padding: 1px 6px; font-family: var(--mono); font-size: .85em; background:
 .doc-chip .icon-btn { width: 24px; height: 24px; margin: 0; }
 .sticky-actions { position: sticky; bottom: -28px; margin: 0 -28px -28px; padding: 14px 28px; background: var(--bg); border-top: 1px solid var(--line); border-radius: 0 0 var(--r-lg) var(--r-lg); }
 .badge-btn { cursor: pointer; font: inherit; font-size: .8125rem; }
-@media (max-width: 700px) { .doc-row { grid-template-columns: 1fr; } .sticky-actions { flex-wrap: wrap; } }
+@media (max-width: 700px) { .doc-row { grid-template-columns: minmax(0, 1fr); } .sticky-actions { flex-wrap: wrap; } }
 .private-note { display: flex; gap: 12px; align-items: flex-start; margin: 4px 0 16px; padding: 12px 14px; border: 1px solid var(--brand-line); background: var(--brand-tint); border-radius: var(--r); font-size: .9rem; color: var(--text-2); }
 .private-note .ic { color: var(--brand); margin-top: .2em; }
 
@@ -206,12 +206,12 @@ code { padding: 1px 6px; font-family: var(--mono); font-size: .85em; background:
 .stu-tags { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px !important; }
 .stu-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 0 20px; }
 .stu-profile h4 { margin: 16px 0 0; font-size: .95rem; color: var(--brand-dark); }
-.doc-list { display: grid; gap: 8px; margin-top: 10px; }
+.doc-list { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; margin-top: 10px; }
 .doc-line { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 8px 12px; border: 1px solid var(--line); border-radius: var(--r); }
 .doc-line > span:first-child { display: inline-flex; align-items: center; gap: 8px; margin-right: auto; }
 .file-btn { position: relative; overflow: hidden; }
 .file-btn input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
-@media (max-width: 760px) { .stu-grid { grid-template-columns: 1fr; } .stu-head { flex-direction: column; text-align: center; } .stu-tags { justify-content: center; } }
+@media (max-width: 760px) { .stu-grid { grid-template-columns: minmax(0, 1fr); } .stu-head { flex-direction: column; text-align: center; } .stu-tags { justify-content: center; } }
 .stu-tags .badge { background: var(--subtle); border-color: var(--line); color: var(--text); }
 
 /* Student form sections (same layout as the online admission form) */
@@ -225,3 +225,30 @@ code { padding: 1px 6px; font-family: var(--mono); font-size: .85em; background:
 .privdoc .flabel { display: flex; align-items: center; gap: 6px; font-weight: 600; margin: 0; }
 .privdoc .file-btn input { display: none; }
 @media (max-width: 700px) { .admin-form .addr .span2 { grid-column: auto; } .privdoc { grid-template-columns: 1fr auto; } .privdoc .flabel { grid-column: 1 / -1; } }
+
+/* Admissions: quick admit */
+.btn-ok { background: var(--ok); color: #fff; border-color: var(--ok); }
+.btn-ok:hover { background: #05603a; color: #fff; }
+.row-btns { display: flex; gap: 6px; justify-content: flex-end; flex-wrap: wrap; }
+.adm-table .chk { width: 36px; text-align: center; }
+.adm-table .chk input { width: 18px; height: 18px; }
+.bulk-bar { position: sticky; top: 8px; z-index: 5; display: flex; flex-wrap: wrap; gap: 10px; align-items: center; padding: 10px 14px; margin: 0 0 12px; border-radius: var(--r); background: var(--ok-bg); border: 1px solid #abefc6; font-weight: 600; }
+.bulk-bar[hidden] { display: none; }
+@media (max-width: 700px) {
+  /* applications as cards on phones, so the buttons are always visible */
+  .table-wrap:has(> .adm-table) { overflow: visible; }
+  .admin-body .adm-table, .adm-table tbody { display: block; }
+  .admin-body .adm-table thead tr { display: flex; align-items: center; gap: 8px; padding: 10px 12px; }
+  .admin-body .adm-table thead th { display: none; border: 0; padding: 0; }
+  .admin-body .adm-table thead th.chk { display: block; width: auto; }
+  .admin-body .adm-table thead th.chk::after { content: "সব নির্বাচন"; font-weight: 600; margin-left: 8px; vertical-align: middle; }
+  .admin-body .adm-table tbody tr { display: grid; grid-template-columns: 26px 44px minmax(0, 1fr); gap: 2px 10px; padding: 12px; border-top: 1px solid var(--line); }
+  .admin-body .adm-table tbody td { border: 0; padding: 0; grid-column: 3; text-align: left; line-height: 1.45; }
+  .admin-body .adm-table tbody td.chk { grid-column: 1; grid-row: 1 / span 3; width: auto; padding-top: 10px; }
+  .admin-body .adm-table tbody td:nth-child(2) { grid-column: 2; grid-row: 1 / span 3; }
+  .admin-body .adm-table tbody td:nth-child(3) { grid-row: 1; }
+  .admin-body .adm-table tbody td:nth-child(5) br, .adm-table tbody td:nth-child(3) code { font-size: .8rem; }
+  .admin-body .adm-table tbody td.act { grid-column: 1 / -1; margin-top: 8px; width: auto; }
+  .admin-body .adm-table .row-btns { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 8px; }
+  .admin-body .adm-table .row-btns .btn { flex: 1; justify-content: center; }
+}

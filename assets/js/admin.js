@@ -603,6 +603,15 @@ function printStudentProfile(x) {
 
 /** Student IDs: YY (session) + CC (class number) + NNN, numbered in order within the
  *  session and class and never reused, e.g. 2704007. An ID already given is kept. */
+/** A student record built from an online application (every field is carried over). */
+function studentFromApplication(a, roll = "") {
+  return { name: a.studentNameBn, nameEn: a.studentName, className: a.className, group: a.group || "", roll: roll.trim(), session: a.session || String(new Date().getFullYear()), studentId: "", gender: a.gender === "ছাত্রী" ? "ছাত্রী" : a.gender ? "ছাত্র" : "", dob: a.dob, blood: a.blood, fatherName: a.fatherName, motherName: a.motherName, guardianPhone: a.guardianPhone, address: a.address, photoUrl: a.photo || "", status: "অধ্যয়নরত", admissionId: a.id,
+          birthReg: a.birthReg || "", fatherNid: a.fatherNid || "", motherNid: a.motherNid || "", permanentAddress: a.permanentAddress || "",
+          birthCertFile: a.birthCertFile || "", fatherNidFile: a.fatherNidFile || "", motherNidFile: a.motherNidFile || "",
+          stipend: onStipend(a), stipendBank: bankName(a), stipendAccountNo: a.stipendAccountNo || "", stipendAccountName: a.stipendAccountName || "", stipendRelation: a.stipendAccountNo ? holderRelation(a) : "",
+          guardianJob: a.guardianJob || "", prevInstitution: a.prevInstitution || "", prevResult: a.prevResult || "", notes: a.notes || "", sameAddress: a.sameAddress || "",
+          ...Object.fromEntries(["pre", "per"].flatMap(p => ADDR_PARTS.map(k => [p + k, a[p + k] || ""]))) };
+}
 function studentIdAllocator(existing) {
   const used = new Set(existing.map(x => String(x.studentId || "")).filter(Boolean));
   return d => {
@@ -752,15 +761,47 @@ const VIEWS = {
         <select id="fClass"><option value="">সকল শ্রেণি</option>${CLASS_NAMES.map(c => `<option>${c}</option>`).join("")}</select>
         <select id="fSession"><option value="">সকল শিক্ষাবর্ষ</option>${sessions.map(s => `<option>${esc(s)}</option>`).join("")}</select>
         <span class="spacer"></span><button class="btn btn-ghost" id="aExp">${icon("download")}CSV রপ্তানি</button>
-      </div><p class="muted small" id="count"></p><div class="table-wrap" id="tbl"></div>`;
+      </div>
+      <div class="bulk-bar" id="bulkBar" hidden><span id="bulkCount"></span><button class="btn btn-sm btn-primary" id="bulkAdmit">${icon("check")}নির্বাচিতদের ভর্তি করুন</button><button class="btn btn-sm btn-ghost" id="bulkClear">বাতিল</button></div>
+      <p class="muted small" id="count"></p><div class="table-wrap" id="tbl"></div>`;
     const filtered = () => {
       const q = $("#q").value.trim().toLowerCase(), s = $("#fStatus").value, c = $("#fClass").value, se = $("#fSession").value;
       return all.filter(a => (!s || a.status === s) && (!c || a.className === c) && (!se || a.session === se) && (!q || [a.id, a.studentName, a.studentNameBn, a.guardianPhone, a.fatherName].join(" ").toLowerCase().includes(q)));
     };
     const draw = () => {
       const f = filtered(); $("#count").textContent = `মোট ${bnNum(f.length)}টি আবেদন`;
-      $("#tbl").innerHTML = f.length ? `<table class="table"><thead><tr><th></th><th>ট্র্যাকিং আইডি</th><th>শিক্ষার্থী</th><th>শ্রেণি</th><th>মোবাইল</th><th>তারিখ</th><th>অবস্থা</th><th class="act"></th></tr></thead><tbody>${f.map(a => `<tr><td>${avatar(a.photo, a.studentNameBn || a.studentName)}</td><td><code>${esc(a.id)}</code></td><td><b>${esc(a.studentNameBn)}</b><br><small class="muted">${esc(a.studentName)}</small></td><td>${esc(a.className)}${a.group ? `<br><small>${esc(a.group)}</small>` : ""}</td><td><a href="tel:${esc(a.guardianPhone)}">${esc(a.guardianPhone)}</a></td><td>${fmtDate(a.createdAt)}</td><td>${statusBadge(a.status)}</td><td class="act"><button class="btn btn-sm btn-primary" data-open="${esc(a.id)}">দেখুন</button></td></tr>`).join("")}</tbody></table>` : `<div class="empty">কোনো আবেদন পাওয়া যায়নি।</div>`;
+      $("#tbl").innerHTML = f.length ? `<table class="table adm-table"><thead><tr><th class="chk"><input type="checkbox" id="chkAll" title="সব অপেক্ষমাণ নির্বাচন"></th><th></th><th>ট্র্যাকিং আইডি</th><th>শিক্ষার্থী</th><th>শ্রেণি</th><th>মোবাইল</th><th>তারিখ</th><th>অবস্থা</th><th class="act"></th></tr></thead><tbody>${f.map(a => `<tr><td class="chk">${a.status === "Admitted" ? "" : `<input type="checkbox" data-chk="${esc(a.id)}" ${picked.has(a.id) ? "checked" : ""}>`}</td><td>${avatar(a.photo, a.studentNameBn || a.studentName)}</td><td><code>${esc(a.id)}</code></td><td><b>${esc(a.studentNameBn)}</b><br><small class="muted">${esc(a.studentName)}</small></td><td>${esc(a.className)}${a.group ? `<br><small>${esc(a.group)}</small>` : ""}</td><td><a href="tel:${esc(a.guardianPhone)}">${esc(a.guardianPhone)}</a></td><td>${fmtDate(a.createdAt)}</td><td>${statusBadge(a.status)}</td><td class="act"><div class="row-btns">${a.status === "Admitted" ? "" : `<button class="btn btn-sm btn-ok" data-admit="${esc(a.id)}" title="তথ্য না দেখেই ভর্তি করে শিক্ষার্থী তালিকায় যুক্ত করুন">${icon("check", "sm")}ভর্তি করুন</button>`}<button class="btn btn-sm btn-ghost" data-open="${esc(a.id)}">${icon("eye", "sm")}দেখুন</button></div></td></tr>`).join("")}</tbody></table>` : `<div class="empty">কোনো আবেদন পাওয়া যায়নি।</div>`;
     };
+    // ---- Quick admission (approve without opening the application): one row or many at once
+    const picked = new Set();
+    const syncBulk = () => { $("#bulkBar").hidden = !picked.size; $("#bulkCount").textContent = `${bnNum(picked.size)}টি আবেদন নির্বাচিত`; };
+    const admitMany = async list => {
+      const alloc = studentIdAllocator(await store.list("students")); let ok = 0;
+      for (const a of list) {
+        try { const d = alloc(studentFromApplication(a)); await store.add("students", { createdAt: Date.now(), ...d }); await store.updateAdmission(a.id, { status: "Admitted", studentId: d.studentId }, a); ok++; }
+        catch (err) { console.error(err); toast(`${a.studentNameBn}: ভর্তি ব্যর্থ — ${err.message}`, "err"); }
+      }
+      all = await store.list("admissions"); picked.clear(); syncBulk(); draw(); refreshBadges();
+      return ok;
+    };
+    $("#tbl").addEventListener("change", e => {
+      if (e.target.id === "chkAll") { $$("[data-chk]", $("#tbl")).forEach(c => { c.checked = e.target.checked; c.checked ? picked.add(c.dataset.chk) : picked.delete(c.dataset.chk); }); syncBulk(); return; }
+      const c = e.target.closest("[data-chk]"); if (!c) return; c.checked ? picked.add(c.dataset.chk) : picked.delete(c.dataset.chk); syncBulk();
+    });
+    $("#tbl").addEventListener("click", async e => {
+      const b = e.target.closest("[data-admit]"); if (!b) return;
+      const a = all.find(x => x.id === b.dataset.admit); if (!a) return;
+      if (!confirm(`${a.studentNameBn} (${a.className}) — ভর্তি সম্পন্ন করে শিক্ষার্থী তালিকায় যুক্ত করবেন?\nস্টুডেন্ট আইডি স্বয়ংক্রিয়ভাবে তৈরি হবে। রোল পরে দেওয়া যাবে।`)) return;
+      b.disabled = true; b.textContent = "ভর্তি হচ্ছে…";
+      if (await admitMany([a])) toast(`${a.studentNameBn} — ভর্তি সম্পন্ন`);
+    });
+    $("#bulkAdmit").onclick = async () => {
+      const list = all.filter(a => picked.has(a.id) && a.status !== "Admitted"); if (!list.length) return;
+      if (!confirm(`${bnNum(list.length)}টি আবেদন ভর্তি সম্পন্ন করে শিক্ষার্থী তালিকায় যুক্ত করবেন?`)) return;
+      $("#bulkAdmit").disabled = true; const n = await admitMany(list); $("#bulkAdmit").disabled = false;
+      toast(`${bnNum(n)} জন শিক্ষার্থী ভর্তি সম্পন্ন`);
+    };
+    $("#bulkClear").onclick = () => { picked.clear(); syncBulk(); draw(); };
     ["#q", "#fStatus", "#fClass", "#fSession"].forEach(s => $(s).addEventListener("input", draw)); draw();
     $("#aExp").onclick = () => downloadFile(`admissions-${Date.now()}.csv`, toCSV(filtered(), [["trackingId", a => a.id], ["status", a => a.status], ["session", a => a.session], ["className", a => a.className], ["group", a => a.group], ["studentNameBn", a => a.studentNameBn], ["studentName", a => a.studentName], ["dob", a => a.dob], ["birthReg", a => a.birthReg], ["gender", a => a.gender], ["fatherName", a => a.fatherName], ["motherName", a => a.motherName], ["guardianPhone", a => a.guardianPhone], ["fatherNid", a => a.fatherNid], ["motherNid", a => a.motherNid], ["address", a => a.address], ["permanentAddress", a => a.permanentAddress],
       ["preDivision", a => a.preDivision], ["preDistrict", a => a.preDistrict], ["preUpazila", a => a.preUpazila === "অন্যান্য" ? a.preUpazilaOther : a.preUpazila], ["prePostOffice", a => a.prePostOffice], ["prePostCode", a => a.prePostCode], ["preVillage", a => a.preVillage],
@@ -783,12 +824,7 @@ const VIEWS = {
       $("[data-stu]", f).onclick = async () => {
         if (a.status === "Admitted" && !confirm("এই আবেদন আগেই শিক্ষার্থী তালিকায় যুক্ত হয়েছে। আবার যুক্ত করবেন?")) return;
         const roll = prompt("এই শিক্ষার্থীর রোল নম্বর দিন (পরে দিতে চাইলে খালি রাখুন):"); if (roll === null) return;
-        const d = studentIdAllocator(await store.list("students"))({ name: a.studentNameBn, nameEn: a.studentName, className: a.className, group: a.group || "", roll: roll.trim(), session: a.session || String(new Date().getFullYear()), studentId: "", gender: a.gender === "ছাত্রী" ? "ছাত্রী" : a.gender ? "ছাত্র" : "", dob: a.dob, blood: a.blood, fatherName: a.fatherName, motherName: a.motherName, guardianPhone: a.guardianPhone, address: a.address, photoUrl: a.photo || "", status: "অধ্যয়নরত", admissionId: a.id,
-          birthReg: a.birthReg || "", fatherNid: a.fatherNid || "", motherNid: a.motherNid || "", permanentAddress: a.permanentAddress || "",
-          birthCertFile: a.birthCertFile || "", fatherNidFile: a.fatherNidFile || "", motherNidFile: a.motherNidFile || "",
-          stipend: onStipend(a), stipendBank: bankName(a), stipendAccountNo: a.stipendAccountNo || "", stipendAccountName: a.stipendAccountName || "", stipendRelation: a.stipendAccountNo ? holderRelation(a) : "",
-          guardianJob: a.guardianJob || "", prevInstitution: a.prevInstitution || "", prevResult: a.prevResult || "", notes: a.notes || "", sameAddress: a.sameAddress || "",
-          ...Object.fromEntries(["pre", "per"].flatMap(p => ADDR_PARTS.map(k => [p + k, a[p + k] || ""]))) });
+        const d = studentIdAllocator(await store.list("students"))(studentFromApplication(a, roll));
         await store.add("students", { createdAt: Date.now(), ...d }); await store.updateAdmission(a.id, { status: "Admitted", studentId: d.studentId }, a);
         toast(`শিক্ষার্থী যুক্ত হয়েছে (আইডি: ${d.studentId})`); m.close(); all = await store.list("admissions"); draw(); refreshBadges();
       };
