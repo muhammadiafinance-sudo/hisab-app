@@ -18,29 +18,34 @@ const STATUS = { Pending: ["অপেক্ষমাণ", "warn"], Approved: ["�
 const statusBadge = s => { const x = STATUS[s] || [s, "warn"]; return `<span class="badge ${x[1]}">${x[0]}</span>`; };
 
 // ===================================================================== Auth
-const MODE_LABEL = { api: "নিজস্ব সার্ভার", firebase: "Firebase", none: "সংযোগ নেই" };
 (async function boot() {
   hydrateIcons();
   await store.ready;
   const lf = $("#loginForm"), userInput = lf.elements.user;
-  $("#modeNote").innerHTML = {
-    api: `আপনার অ্যাডমিন ইউজারনেম ও পাসওয়ার্ড দিন।`,
-    firebase: `Firebase Authentication-এ তৈরি করা অ্যাডমিন ইমেইল ও পাসওয়ার্ড দিয়ে লগইন করুন।`,
-    none: `<b>সার্ভারের সাথে সংযোগ নেই।</b> PHP হোস্টিং-এ <code>api/</code> ফোল্ডার আছে কিনা, অথবা <code>assets/js/config.js</code>-এ Firebase কনফিগারেশন ঠিক আছে কিনা দেখুন।`
-  }[store.MODE];
-  if (store.MODE === "none") $("#modeNote").classList.add("err");
+  const note = $("#modeNote");
+  if (store.MODE === "none") {
+    note.innerHTML = `<b>সার্ভারের সাথে সংযোগ নেই।</b> ইন্টারনেট সংযোগ দেখে পেজটি আবার লোড করুন।`;
+    note.classList.add("err");
+  } else note.remove();
   userInput.required = true;
-  if (store.MODE === "firebase") { $("#userLabel").textContent = "ইমেইল"; userInput.type = "email"; $("#resetBtn").hidden = false; }
+  if (store.MODE === "firebase") $("#resetBtn").hidden = false;
+  const loginError = err => {
+    const c = String(err && (err.code || err.status) || "");
+    if (/too-many-requests|429/.test(c)) return "অনেকবার ভুল চেষ্টা হয়েছে। কিছুক্ষণ পর আবার চেষ্টা করুন।";
+    if (/network|failed-to-fetch/.test(c) || /Failed to fetch|NetworkError/i.test(err && err.message || "")) return "ইন্টারনেট সংযোগ নেই। আবার চেষ্টা করুন।";
+    if (/user-disabled/.test(c)) return "এই অ্যাকাউন্টটি বন্ধ করা আছে।";
+    return "ইউজার আইডি বা পাসওয়ার্ড ভুল";
+  };
   lf.addEventListener("submit", async e => {
     e.preventDefault(); const b = lf.querySelector("[type=submit]");
-    b.disabled = true; $("#loginMsg").textContent = "";
+    b.disabled = true; $("#loginMsg").textContent = ""; $("#loginMsg").classList.remove("ok");
     try { await store.login(userInput.value.trim(), lf.password.value); if (store.MODE !== "firebase") location.reload(); }
-    catch (err) { $("#loginMsg").textContent = "লগইন ব্যর্থ: " + (err.code === "auth/invalid-credential" ? "ইমেইল বা পাসওয়ার্ড ভুল" : err.message); }
+    catch (err) { $("#loginMsg").textContent = loginError(err); lf.password.value = ""; lf.password.focus(); }
     b.disabled = false;
   });
   $("#resetBtn").addEventListener("click", async () => {
-    const email = userInput.value.trim(); if (!email) { $("#loginMsg").textContent = "প্রথমে ইমেইল লিখুন"; return; }
-    try { await store.sendReset(email); $("#loginMsg").textContent = "পাসওয়ার্ড রিসেট লিংক ইমেইলে পাঠানো হয়েছে।"; } catch (err) { $("#loginMsg").textContent = err.message; }
+    const email = userInput.value.trim(); if (!email) { $("#loginMsg").textContent = "প্রথমে ইউজার আইডি (ইমেইল) লিখুন"; return; }
+    try { await store.sendReset(email); $("#loginMsg").textContent = "পাসওয়ার্ড রিসেট লিংক ইমেইলে পাঠানো হয়েছে।"; $("#loginMsg").classList.add("ok"); } catch (err) { $("#loginMsg").textContent = err.message; }
   });
   $("#setupForm").addEventListener("submit", async e => {
     e.preventDefault(); const f = e.currentTarget, b = f.querySelector("[type=submit]");
@@ -81,8 +86,6 @@ async function onUser(user, info = {}) {
     USER = user; S = await store.getSettings(true);
     $("#loginView").hidden = true; $("#setupView").hidden = true; $("#appView").hidden = false;
     $("#userEmail").textContent = user.name || user.email;
-    $("#modePill").textContent = MODE_LABEL[store.MODE];
-    $("#modePill").className = "mode-pill firebase";
     buildNav(); route();
 }
 
