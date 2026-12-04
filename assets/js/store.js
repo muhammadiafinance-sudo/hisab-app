@@ -248,14 +248,20 @@ export async function uploadPrivate(file) {
     return j.data;
   }
   if (MODE === "firebase") {
+    // Scans (image/PDF) go to an admin-only Firestore record: no Cloud Storage needed.
+    if (ADM_DOC_TYPES.includes(file.type)) return fsDocUpload(`STAFF_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 8)}`, file);
     const { st, S } = await fb();
     const path = `private/staff/${Date.now()}_${file.name.replace(/[^\w.\-]+/g, "_")}`;
-    try { await st.uploadBytes(st.ref(S, path), file, { contentType: file.type }); } catch (e) { throw storageError(e); }
+    try { await withTimeout(st.uploadBytes(st.ref(S, path), file, { contentType: file.type })); } catch (e) { throw storageError(e); }
     return "fbprivate:" + path;
   }
   throw noBackend();
 }
 /** Readable message when Firebase Storage is not set up (it needs the Blaze plan) or rules block it. */
+/** Firebase Storage keeps retrying for minutes when it is not set up; give up after 20 s. */
+function withTimeout(p, ms = 20000) {
+  return Promise.race([p, new Promise((_, rej) => setTimeout(() => { const e = new Error("timeout"); e.code = "storage/retry-limit-exceeded"; rej(e); }, ms))]);
+}
 function storageError(e) {
   const c = e?.code || "";
   if (c === "storage/unauthorized") return new Error("ফাইল রাখার অনুমতি নেই — Firebase Storage-এর Rules ঠিক আছে কিনা দেখুন।");
@@ -407,11 +413,19 @@ export async function upload(file, folder = "files") {
     return j.data;
   }
   if (MODE === "firebase") {
+    // Photos are kept inside the record itself as a compressed image, so they work on the
+    // free Firebase plan (Cloud Storage needs the paid Blaze plan).
+    if (isImg) {
+      const [max, q] = folder === "students" || folder === "people" ? [480, 0.8] : folder === "settings" ? [1600, 0.8] : [1280, 0.78];
+      let data = await imageToDataUrl(file, max, q);
+      if (data.length > 700000) data = await imageToDataUrl(file, Math.round(max * 0.75), 0.7);
+      return data;
+    }
     const { st, S } = await fb();
     const r = st.ref(S, `public/${folder}/${Date.now()}_${file.name.replace(/[^\w.\-]+/g, "_")}`);
     // shrink big photos before upload (same as on the own server)
     const blob = isImg && file.size > 600 * 1024 ? dataUrlToBlob(await imageToDataUrl(file, 1600, 0.82)) : file;
-    try { await st.uploadBytes(r, blob, { contentType: blob.type || file.type }); } catch (e) { throw storageError(e); }
+    try { await withTimeout(st.uploadBytes(r, blob, { contentType: blob.type || file.type })); } catch (e) { throw storageError(e); }
     return st.getDownloadURL(r);
   }
   throw noBackend();
