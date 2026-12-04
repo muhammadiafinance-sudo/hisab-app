@@ -3,11 +3,11 @@
 // ---------------------------------------------------------------------
 //  ডেটা কোথায় থাকবে তা স্বয়ংক্রিয়ভাবে ঠিক হয় (BACKEND = "auto"):
 //   1) নিজস্ব সার্ভার (PHP হোস্টিং-এ api/ ফোল্ডার চালু থাকলে) — সুপারিশকৃত
-//   2) Firebase (নিচের FIREBASE অংশ পূরণ করলে)
-//   3) ডেমো মোড — কোনোটিই না থাকলে; তথ্য শুধু ওই ব্রাউজারে থাকে
+//   2) Firebase (নিচের FIREBASE অংশ) — PHP না থাকলে, যেমন GitHub Pages-এ
+//  কোনো ডেমো/অফলাইন মোড নেই: সব তথ্য সার্ভারে থাকে, সবাই একই তথ্য দেখে।
 // =====================================================================
 
-// "auto" | "php" | "firebase" | "demo"
+// "auto" | "php" | "firebase"
 export const BACKEND = "auto";
 // Address of the PHP backend, relative to the website pages.
 export const API_URL = "api/index.php";
@@ -76,6 +76,3 @@ export const DEFAULT_SETTINGS_EN = {
     "Documents required for admission: a copy of the student's birth registration certificate, a transfer certificate from the previous institution (where applicable), the latest mark sheet, 2 passport-size photos, and a copy of the father's/mother's/guardian's National ID card."
 };
 
-// Demo mode admin password (only used when Firebase is NOT configured).
-// Change it from Admin → সেটিংস after first login.
-export const DEMO_DEFAULT_PASSWORD = "admin123";

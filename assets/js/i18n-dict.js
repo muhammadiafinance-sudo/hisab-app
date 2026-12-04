@@ -317,18 +317,5 @@ export const DICT = {
   "পাতা পাওয়া যায়নি": "Page not found",
   "দুঃখিত, পাতাটি পাওয়া যায়নি": "Sorry, this page could not be found",
   "আপনি যে পাতাটি খুঁজছেন তা সরানো হয়েছে অথবা নেই।": "The page you are looking for has been moved or does not exist.",
-  "প্রথম পাতায় ফিরে যান": "Back to the home page",
-
-  // ---------------------------------------------------------------- Sample (demo) content
-  "নমুনা নোটিশ: ২০২৭ শিক্ষাবর্ষে ভর্তি চলছে": "Sample notice: Admission open for the 2027 academic year",
-  "নমুনা নোটিশ: বার্ষিক পরীক্ষার সময়সূচি প্রকাশ": "Sample notice: Annual exam schedule published",
-  "নমুনা নোটিশ: শীতকালীন ছুটি": "Sample notice: Winter holiday",
-  "প্রথম শ্রেণি থেকে আলিম পর্যন্ত সকল শ্রেণিতে ভর্তি চলছে। অনলাইনে আবেদন করুন অথবা অফিসে যোগাযোগ করুন। (এটি ডেমো তথ্য — অ্যাডমিন প্যানেল থেকে মুছে ফেলুন)": "Admission is open for all classes from Class One to Alim. Apply online or contact the office. (This is demo content — delete it from the admin panel.)",
-  "বার্ষিক পরীক্ষার সময়সূচি ডাউনলোড পাতায় পাওয়া যাবে। (ডেমো তথ্য)": "The annual exam schedule is available on the downloads page. (Demo content)",
-  "শীতকালীন ছুটি উপলক্ষে মাদ্রাসা বন্ধ থাকবে। (ডেমো তথ্য)": "The madrasha will be closed for the winter holiday. (Demo content)",
-  "বার্ষিক পরীক্ষা শুরু (নমুনা)": "Annual exam begins (sample)",
-  "বার্ষিক ক্রীড়া প্রতিযোগিতা (নমুনা)": "Annual sports competition (sample)",
-  "মাদ্রাসা প্রাঙ্গণ": "Madrasha premises",
-  "মাদ্রাসা মাঠ": "Madrasha ground",
-  "নমুনা শিক্ষার্থী (ডেমো)": "Sample Student (demo)"
+  "প্রথম পাতায় ফিরে যান": "Back to the home page"
 };
