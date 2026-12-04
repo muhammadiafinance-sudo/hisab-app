@@ -157,7 +157,7 @@ function fieldHtml(f, rec) {
       const u = safeUrl(val), isImg = f.accept === "image/*";
       return `<div class="file-field ${cls}"><span class="flabel">${lab}</span><input type="hidden" name="${f.name}" value="${esc(val)}">
         <div class="file-row"><input type="text" inputmode="url" autocapitalize="none" spellcheck="false" data-urlfor="${f.name}" placeholder="লিংক (https://…) দিন অথবা ফাইল বাছাই করুন" value="${u && !u.startsWith("data:") ? esc(u) : ""}"><label class="btn btn-sm btn-ghost upl">${icon("upload")}আপলোড<input type="file" data-upload="${f.name}" accept="${f.accept || "*/*"}" hidden></label></div>
-        <div class="file-prev" data-prev="${f.name}">${u ? (isImg ? `<img src="${esc(u)}" alt="">` : `<span>${icon("check", "sm")}ফাইল সংযুক্ত</span>`) + ` <button type="button" class="linkish" data-clear="${f.name}">সরান</button>` : ""}</div>${help}</div>`;
+        <div class="file-prev" data-prev="${f.name}">${u ? (isImg ? `<img src="${esc(u)}" alt="">` : `<span>${icon("check", "sm")}ফাইল সংযুক্ত</span>`) + ` <button type="button" class="linkish" data-clear="${f.name}">সরান</button>` : ""}</div>${help}<small class="help">${isImg ? "ছবি নিজে থেকেই ১০০ KB-এর নিচে ছোট করা হবে" : "ছবি ১০০ KB-এর নিচে ছোট করা হবে · PDF / অন্য ফাইল সর্বোচ্চ ৫০০ KB"}</small></div>`;
     }
     default: return `<label class="${cls}">${lab}<input type="${f.type || "text"}" name="${f.name}" value="${esc(val)}" ${req} ${f.attrs || ""}>${help}</label>`;
   }
