@@ -66,7 +66,16 @@ async function onUser(user, info = {}) {
     if (!user) { $("#loginView").hidden = false; $("#appView").hidden = true; return; }
     if (!user.isAdmin) {
       $("#loginView").hidden = false; $("#appView").hidden = true;
-      $("#loginMsg").innerHTML = `এই অ্যাকাউন্টটি অ্যাডমিন হিসেবে অনুমোদিত নয়।<br><small>Firestore-এ <code>users/${esc(user.uid)}</code> ডকুমেন্টে <code>role: "admin"</code> যোগ করুন, তারপর আবার লগইন করুন।</small>`;
+      const why = {
+        "rules": "Firestore-এর নিরাপত্তা নিয়ম (Rules) এখনো Publish করা হয়নি, তাই অ্যাডমিন যাচাই করা যাচ্ছে না। Firestore Database → Rules-এ নিয়ম পেস্ট করে Publish করুন।",
+        "no-doc": "Firestore-এ এই অ্যাকাউন্টের অ্যাডমিন ডকুমেন্ট পাওয়া যায়নি। Firestore Database → Data → collection <code>users</code>-এ নিচের UID-কে Document ID করে field <code>role</code> = <code>admin</code> (string) যোগ করুন।",
+        "role": `ডকুমেন্ট পাওয়া গেছে, কিন্তু <code>role</code>-এর মান "${esc(info.role ?? "")}" — এটি ঠিক <code>admin</code> (ছোট হাতের, string) হতে হবে।`,
+        "error": "অ্যাডমিন যাচাই করা যায়নি: " + esc(info.error || "")
+      }[info.reason] || "Firestore-এ <code>users/{UID}</code> ডকুমেন্টে <code>role: admin</code> যোগ করুন।";
+      $("#loginMsg").innerHTML = `<b>এই অ্যাকাউন্টটি অ্যাডমিন হিসেবে অনুমোদিত নয়।</b><br><small>${why}</small>
+        <span class="uid-row"><small>UID:</small><input readonly value="${esc(user.uid)}" aria-label="UID"><button type="button" class="btn btn-sm btn-ghost" id="copyUid">কপি</button></span>
+        <small>তারপর আবার লগইন করুন।</small>`;
+      $("#copyUid").onclick = async () => { const i = $(".uid-row input"); i.select(); try { await navigator.clipboard.writeText(i.value); } catch { document.execCommand("copy"); } $("#copyUid").textContent = "কপি হয়েছে"; };
       await store.logout(); return;
     }
     USER = user; S = await store.getSettings(true);

@@ -180,3 +180,6 @@ code { padding: 1px 6px; font-family: var(--mono); font-size: .85em; background:
 .icon-btn:disabled { opacity: .3; cursor: default; }
 .dirty-note { margin-right: 12px; font-size: .875rem; color: var(--warn); }
 .subj-table td input[data-k="code"] { min-width: 0; }
+.uid-row { display: flex; align-items: center; gap: 6px; margin: 8px 0 4px; }
+.uid-row input { flex: 1; min-height: 34px; padding: 4px 8px; font-family: var(--mono); font-size: .8rem; color: var(--text); }
+.login-msg { line-height: 1.6; }

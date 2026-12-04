@@ -331,8 +331,10 @@ export async function onAuth(cb) {
       if (!u) return cb(null, {});
       try {
         const r = await fs.getDoc(fs.doc(D, "users", u.uid));
-        cb({ email: u.email, uid: u.uid, isAdmin: r.exists() && r.data().role === "admin" }, {});
-      } catch { cb({ email: u.email, uid: u.uid, isAdmin: false }, {}); }
+        const role = r.exists() ? r.data().role : undefined;
+        // reason tells the login page what exactly is missing
+        cb({ email: u.email, uid: u.uid, isAdmin: role === "admin" }, { reason: !r.exists() ? "no-doc" : role !== "admin" ? "role" : "", role });
+      } catch (e) { cb({ email: u.email, uid: u.uid, isAdmin: false }, { reason: e.code === "permission-denied" ? "rules" : "error", error: e.message }); }
     });
     return;
   }
