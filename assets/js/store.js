@@ -421,14 +421,33 @@ export async function upload(file, folder = "files") {
       if (data.length > 700000) data = await imageToDataUrl(file, Math.round(max * 0.75), 0.7);
       return data;
     }
-    const { st, S } = await fb();
-    const r = st.ref(S, `public/${folder}/${Date.now()}_${file.name.replace(/[^\w.\-]+/g, "_")}`);
-    // shrink big photos before upload (same as on the own server)
-    const blob = isImg && file.size > 600 * 1024 ? dataUrlToBlob(await imageToDataUrl(file, 1600, 0.82)) : file;
-    try { await withTimeout(st.uploadBytes(r, blob, { contentType: blob.type || file.type })); } catch (e) { throw storageError(e); }
-    return st.getDownloadURL(r);
+    // Other files (PDF, Word, Excel…): kept in Firestore in pieces and opened through
+    // file.html, so attachments also work without Cloud Storage.
+    return uploadPublicFile(file);
   }
   throw noBackend();
+}
+const CHUNK = 540 * 1024;           // raw bytes per piece (≈720 KB as text, under Firestore's 1 MB)
+const PUBLIC_FILE_MAX = 10 * 1024 * 1024;
+const bytesToB64 = u8 => { let s = ""; for (let i = 0; i < u8.length; i += 0x8000) s += String.fromCharCode.apply(null, u8.subarray(i, i + 0x8000)); return btoa(s); };
+/** Firebase: a public attachment stored as file record + pieces; returns a link to file.html. */
+async function uploadPublicFile(file) {
+  if (file.size > PUBLIC_FILE_MAX) throw new Error("ফাইল ১০ MB-এর বেশি। ছোট ফাইল দিন অথবা Google Drive-এর লিংক দিন।");
+  const { fs, D } = await fb();
+  const bytes = new Uint8Array(await file.arrayBuffer());
+  const id = Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+  const n = Math.max(1, Math.ceil(bytes.length / CHUNK));
+  for (let i = 0; i < n; i++) await fs.setDoc(fs.doc(D, "publicFiles", `${id}_${i}`), { data: bytesToB64(bytes.subarray(i * CHUNK, (i + 1) * CHUNK)) });
+  await fs.setDoc(fs.doc(D, "publicFiles", id), { name: file.name.slice(0, 150), type: file.type || "application/octet-stream", size: file.size, chunks: n, createdAt: Date.now() });
+  return "file.html?f=" + id;
+}
+/** Read a file saved by uploadPublicFile (used by file.html). */
+export async function readPublicFile(id) {
+  const meta = await get("publicFiles", id);
+  if (!meta || !meta.chunks) return null;
+  const parts = await Promise.all(Array.from({ length: meta.chunks }, (_, i) => get("publicFiles", `${id}_${i}`)));
+  const arrays = parts.map(p => { const bin = atob(p?.data || ""); const u = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i); return u; });
+  return { ...meta, blob: new Blob(arrays, { type: meta.type }) };
 }
 
 // ---------------------------------------------------------------- Auth
@@ -511,7 +530,7 @@ export const users = {
 };
 
 // ---------------------------------------------------------------- Backup
-export const COLLECTIONS = ["notices", "events", "results", "admissions", "students", "teachers", "gallery", "downloads", "routines", "messages", "settings", "staffRecords", "admissionStatus", "admissionFiles"];
+export const COLLECTIONS = ["notices", "events", "results", "admissions", "students", "teachers", "gallery", "downloads", "routines", "messages", "settings", "staffRecords", "admissionStatus", "admissionFiles", "publicFiles"];
 export async function exportAll() {
   await ready;
   const out = { exportedAt: new Date().toISOString(), mode: MODE };
