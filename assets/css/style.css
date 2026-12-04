@@ -640,3 +640,16 @@ details ol li { margin-bottom: 4px; }
 a, button, input, select, textarea, label, summary, [role=button] { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
 .btn:active, .tabs button:active, .level-tabs button:active, .arrows button:active, .lang-btn:active, .menu-btn:active { transform: scale(.96); transition-duration: .06s; }
 .class-pill:active, .quick-grid a:active, .card-link:active { transform: scale(.98); transition-duration: .06s; }
+
+/* Page-to-page navigation: the header stays put and the new page slides up
+   smoothly beneath it (browsers with cross-document view transitions). */
+@view-transition { navigation: auto; }
+#site-header { view-transition-name: site-head; }
+::view-transition-group(site-head), ::view-transition-old(site-head), ::view-transition-new(site-head) { animation: none; }
+::view-transition-old(root) { animation: vt-out .12s ease-in both; }
+::view-transition-new(root) { animation: vt-in .28s cubic-bezier(.2, .7, .2, 1) both; }
+@keyframes vt-out { to { opacity: 0; } }
+@keyframes vt-in { from { opacity: 0; transform: translateY(18px); } }
+/* Other browsers: the same slide-up on the content below the header */
+@supports not (view-transition-name: a) { main { animation: vt-in .28s cubic-bezier(.2, .7, .2, 1) both; } }
+@media (prefers-reduced-motion: reduce) { @view-transition { navigation: none; } }
