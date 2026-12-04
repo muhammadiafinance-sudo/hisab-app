@@ -826,3 +826,52 @@ html[lang="en"] .hero h1, html[lang="en"] .hero-title, html[lang="en"] .page-her
   .modal { width: 100%; box-shadow: none; }
   body:has(.modal-bg) main { display: none; }
 }
+
+/* ---------------------------------------------------------------- Admission: one step at a time + final preview */
+.wiz-off { display: none !important; }
+.wiz-nav { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 16px; padding-top: 16px; border-top: 1px solid var(--line); }
+.wiz-count { font-size: .88rem; font-weight: 600; color: var(--muted); }
+.wiz-nav .btn { min-width: 132px; }
+.form-steps a { cursor: pointer; }
+@media (max-width: 600px) {
+  .wiz-nav { position: sticky; bottom: 0; z-index: 4; margin: 16px calc(-1 * var(--gutter)) 0; padding: 12px var(--gutter) calc(12px + env(safe-area-inset-bottom)); background: #fff; border-top: 1px solid var(--line); box-shadow: 0 -8px 16px -14px rgba(20, 39, 71, .5); }
+  .wiz-nav .btn { min-width: 0; flex: 1; }
+  .wiz-count { flex: none; font-size: .8rem; }
+}
+.pv-modal { padding-bottom: 0; }
+.pv-modal .modal { padding-bottom: 0; margin-bottom: 0; border-bottom-left-radius: 0; border-bottom-right-radius: 0; }
+.pv-top { display: flex; align-items: center; gap: 18px; padding-right: 40px; }
+.pv-top .modal-title { margin: 0 0 2px; padding: 0; }
+.pv-top .eyebrow { margin-bottom: 4px; }
+.pv-top p.muted { margin: 0; font-size: .92rem; }
+.pv-photo { flex: none; width: 84px; height: 104px; object-fit: cover; border-radius: var(--r); border: 1px solid var(--line); }
+.pv-photo.empty { display: grid; place-content: center; justify-items: center; gap: 4px; background: var(--warm); color: var(--muted); font-size: .75rem; }
+.pv-photo.empty .ic { width: 28px; height: 28px; }
+.pv-note { display: flex; gap: 8px; align-items: flex-start; margin: 18px 0; padding: 10px 14px; border-radius: var(--r); background: var(--gold-tint); border: 1px solid #EFDDAA; font-size: .9rem; color: var(--text-2); }
+.pv-note .ic { margin-top: .3em; color: var(--gold-dark); }
+.pv-sec { margin-bottom: 14px; border: 1px solid var(--line); border-radius: var(--r-lg); overflow: hidden; }
+.pv-sec header { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 10px 14px; background: var(--warm); border-bottom: 1px solid var(--line); }
+.pv-sec h3 { display: flex; align-items: center; gap: 10px; margin: 0; font-size: 1rem; }
+.pv-sec h3 b { display: grid; place-items: center; width: 24px; height: 24px; border-radius: 6px; background: var(--navy); color: var(--gold); font-size: .78rem; }
+.pv-sec .btn-sm { min-height: 32px; padding: 0 10px; }
+.pv-rows { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); margin: 0; }
+.pv-rows div { padding: 10px 14px; border-top: 1px solid var(--line); min-width: 0; }
+.pv-rows div:nth-child(-n + 2) { border-top: 0; }
+.pv-rows div:nth-child(even) { border-left: 1px solid var(--line); }
+.pv-rows dt { font-size: .78rem; font-weight: 600; color: var(--muted); }
+.pv-rows dd { margin: 2px 0 0; font-weight: 600; color: var(--navy); overflow-wrap: anywhere; }
+.pv-rows dd .ic { color: var(--ok); }
+.pv-actions { position: sticky; bottom: 0; display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 10px; margin: 6px -32px 0; padding: 16px 32px calc(16px + env(safe-area-inset-bottom)); background: #fff; border-top: 1px solid var(--line); box-shadow: 0 -10px 20px -16px rgba(20, 39, 71, .45); }
+@media (max-width: 600px) {
+  .pv-modal { padding: 0; }
+  .pv-modal .modal { width: 100%; min-height: 100%; border-radius: 0; padding: 20px 16px 0; }
+  .pv-top { gap: 14px; }
+  .pv-photo { width: 64px; height: 80px; }
+  .pv-rows { grid-template-columns: minmax(0, 1fr); }
+  .pv-rows div:nth-child(2) { border-top: 1px solid var(--line); }
+  .pv-rows div:nth-child(even) { border-left: 0; }
+  .pv-actions { margin-inline: -16px; padding-inline: 16px; }
+  .pv-actions .btn { flex: 1 1 100%; }
+  .pv-actions [data-ok] { order: -1; }
+}
+@media (max-width: 600px) { body[data-page="admission"] .to-top { bottom: 84px; } body[data-page="admission"] #toasts { bottom: 140px; left: 16px; right: 16px; } }

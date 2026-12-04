@@ -239,7 +239,6 @@ const pages = {
 
   async admission() {
     const f = $("#admForm"), E = f.elements;
-    formSteps(f);
     $("#admInfo").textContent = S.admissionInfo;
     $("#admSession").textContent = bnNum(S.admissionSession);
     $("#admLast").textContent = S.admissionLastDate ? fmtDate(S.admissionLastDate) : "অফিসে যোগাযোগ করুন";
@@ -336,23 +335,112 @@ const pages = {
     }
 
     if (!S.admissionOpen) { f.querySelectorAll("input,select,textarea,button").forEach(i => i.disabled = true); }
-    const bad = (el, msg) => { toast(msg, "err"); el.focus(); el.scrollIntoView?.({ block: "center", behavior: "smooth" }); return false; };
-    const check = () => {
+    // ---- Step-by-step form: one section at a time
+    const stepOf = el => el.closest("fieldset[data-step]")?.dataset.step || "5";
+    const STEPS = 5; let cur = 1;
+    const stepLinks = $$(".form-steps a", f);
+    const goStep = (n, scroll = true) => {
+      cur = Math.min(STEPS, Math.max(1, n));
+      $$("fieldset[data-step]", f).forEach(fs => fs.classList.toggle("wiz-off", Number(fs.dataset.step) !== cur));
+      $(".form-submit", f).classList.toggle("wiz-off", cur !== STEPS);
+      stepLinks.forEach(a => { const on = Number(a.dataset.step) === cur; a.classList.toggle("current", on); if (on) a.setAttribute("aria-current", "step"); else a.removeAttribute("aria-current"); });
+      $("#wizPrev").style.visibility = cur > 1 ? "" : "hidden";
+      $("#wizNext").hidden = cur === STEPS;
+      $("#wizCount").textContent = `${L("ধাপ", "Step")} ${bnNum(cur)} / ${bnNum(STEPS)}`;
+      const a = stepLinks[cur - 1]; a?.parentElement.scrollTo?.({ left: a.offsetLeft - 16, behavior: "smooth" });
+      if (scroll) $(".form-steps", f).scrollIntoView({ behavior: reduceMotion ? "auto" : "smooth", block: "start" });
+      markSteps();
+    };
+    const markSteps = () => stepLinks.forEach(a => {
+      const req = $$("fieldset[data-step]", f).filter(s => s.dataset.step === a.dataset.step).flatMap(s => $$("[required]", s)).filter(el => !el.disabled && !el.closest("[hidden]"));
+      a.classList.toggle("done", Number(a.dataset.step) !== cur && req.length > 0 && req.every(el => el.type === "checkbox" ? el.checked : String(el.value).trim() && el.checkValidity()));
+    });
+    f.addEventListener("input", markSteps); f.addEventListener("change", markSteps);
+
+    const bad = (el, msg) => { if (Number(stepOf(el)) !== cur) goStep(Number(stepOf(el)), false); toast(msg, "err"); el.focus(); el.scrollIntoView?.({ block: "center", behavior: "smooth" }); return false; };
+    /** Check the whole form, or only one step (only = "1" … "5"). */
+    const check = only => {
+      const inS = el => !only || stepOf(el) === String(only);
       // required fields first, top to bottom
-      const first = [...f.elements].find(el => el.willValidate && !el.checkValidity());
-      if (first) { first.reportValidity(); first.scrollIntoView?.({ block: "center", behavior: "smooth" }); return false; }
-      for (const [name, , , label] of DOCS) { const el = E[name]; if (el.closest(".doc-up").dataset.required && !el.files[0]) return bad(el, `${tr(label)} ${tr("আপলোড করুন")}`); }
+      const first = [...f.elements].find(el => el.willValidate && !el.checkValidity() && inS(el));
+      if (first) { if (Number(stepOf(first)) !== cur) goStep(Number(stepOf(first)), false); first.reportValidity(); first.scrollIntoView?.({ block: "center", behavior: "smooth" }); return false; }
+      for (const [name, , , label] of DOCS) { const el = E[name]; if (inS(el) && el.closest(".doc-up").dataset.required && !el.files[0]) return bad(el, `${tr(label)} ${tr("আপলোড করুন")}`); }
       const digits = el => toLatin(el.value).replace(/\D/g, "");
-      if (!/^\d{17}$/.test(digits(E.birthReg))) return bad(E.birthReg, "জন্ম নিবন্ধন নম্বর ১৭ অঙ্কের হতে হবে");
-      for (const el of [E.fatherNid, E.motherNid]) if (el.value && !/^(\d{10}|\d{13}|\d{17})$/.test(digits(el))) return bad(el, "জাতীয় পরিচয়পত্র নম্বর ১০, ১৩ বা ১৭ অঙ্কের হতে হবে");
-      for (const el of [E.prePostCode, E.perPostCode]) if (el.value && !/^\d{4}$/.test(digits(el))) return bad(el, "পোস্ট কোড ৪ অঙ্কের হতে হবে");
-      if (!/^01[3-9]\d{8}$/.test(toLatin(E.guardianPhone.value).replace(/[\s-]/g, "").replace(/^\+?88/, ""))) return bad(E.guardianPhone, "সঠিক মোবাইল নম্বর দিন (০১XXXXXXXXX)");
+      if (inS(E.birthReg) && !/^\d{17}$/.test(digits(E.birthReg))) return bad(E.birthReg, "জন্ম নিবন্ধন নম্বর ১৭ অঙ্কের হতে হবে");
+      for (const el of [E.fatherNid, E.motherNid]) if (inS(el) && el.value && !/^(\d{10}|\d{13}|\d{17})$/.test(digits(el))) return bad(el, "জাতীয় পরিচয়পত্র নম্বর ১০, ১৩ বা ১৭ অঙ্কের হতে হবে");
+      for (const el of [E.prePostCode, E.perPostCode]) if (inS(el) && el.value && !/^\d{4}$/.test(digits(el))) return bad(el, "পোস্ট কোড ৪ অঙ্কের হতে হবে");
+      if (inS(E.guardianPhone) && !/^01[3-9]\d{8}$/.test(toLatin(E.guardianPhone.value).replace(/[\s-]/g, "").replace(/^\+?88/, ""))) return bad(E.guardianPhone, "সঠিক মোবাইল নম্বর দিন (০১XXXXXXXXX)");
       return true;
     };
-    f.addEventListener("submit", async e => {
+    const next = () => { if (E.sameAddress.checked) syncSame(); if (check(cur)) goStep(cur + 1); };
+    $("#wizNext").addEventListener("click", next);
+    $("#wizPrev").addEventListener("click", () => goStep(cur - 1));
+    // Step bar: go back freely; going forward checks each step on the way.
+    stepLinks.forEach(a => a.addEventListener("click", e => {
+      e.preventDefault(); const n = Number(a.dataset.step);
+      if (E.sameAddress.checked) syncSame();
+      for (let k = cur; k < n; k++) if (!check(k)) return;
+      goStep(n);
+    }));
+    // Enter in a text box moves to the next step instead of submitting early.
+    f.addEventListener("keydown", e => { if (e.key === "Enter" && e.target.matches("input:not([type=checkbox]):not([type=file])") && cur < STEPS) { e.preventDefault(); next(); } });
+    goStep(1, false);
+    /** All answers as they will be saved (files are uploaded separately). */
+    const collect = () => {
+      const same = E.sameAddress.checked;
+      if (same) $$("#perWrap input, #perWrap select").forEach(el => { el.disabled = false; });
+      const data = Object.fromEntries(new FormData(f));
+      if (same) $$("#perWrap input, #perWrap select").forEach(el => { el.disabled = true; });
+      for (const k of ["photo", "agree", "birthCertDoc", "fatherNidDoc", "motherNidDoc"]) delete data[k];
+      Object.keys(data).forEach(k => data[k] = String(data[k]).trim().slice(0, 600));
+      for (const k of ["birthReg", "fatherNid", "motherNid", "prePostCode", "perPostCode"]) data[k] = toLatin(data[k] || "").replace(/\D/g, "");
+      data.sameAddress = same ? "1" : ""; data.stipend = E.stipend.checked ? "1" : ""; data.stipendOwn = E.stipendOwn.checked ? "1" : "";
+      if (data.stipendOwn) data.stipendRelation = "";
+      if (data.stipendBank !== "অন্যান্য") data.stipendBankOther = "";
+      for (const p of ["pre", "per"]) if (data[p + "Upazila"] !== "অন্যান্য") data[p + "UpazilaOther"] = "";
+      data.address = joinAddress(data, "pre");
+      data.permanentAddress = joinAddress(data, "per");
+      return data;
+    };
+
+    /** Final preview of everything entered; the application is sent only after "OK". */
+    const preview = () => {
+      const d = collect(), dash = "—";
+      const v = x => x ? esc(tr(x)) : `<span class="muted">${dash}</span>`;
+      const file = name => { const x = E[name].files[0]; return x ? `${icon("check", "sm")} ${esc(x.name)}` : `<span class="muted">${L("দেওয়া হয়নি", "Not given")}</span>`; };
+      const rows = list => `<dl class="pv-rows">${list.map(([k, val]) => `<div><dt>${esc(tr(k))}</dt><dd>${val}</dd></div>`).join("")}</dl>`;
+      const sec = (n, title, list) => `<section class="pv-sec"><header><h3><b>${bnNum(n)}</b>${esc(tr(title))}</h3><button type="button" class="btn btn-sm btn-ghost" data-edit="${n}">${icon("edit", "sm")}${L("সম্পাদনা", "Edit")}</button></header>${rows(list)}</section>`;
+      const dob = d.dob ? fmtDate(d.dob) : "";
+      const html = `<div class="pv">
+        <div class="pv-top">
+          ${photo ? `<img class="pv-photo" src="${photo}" alt="">` : `<div class="pv-photo empty">${icon("user")}<small>${L("ছবি নেই", "No photo")}</small></div>`}
+          <div><p class="eyebrow">${L("চূড়ান্ত প্রিভিউ", "Final preview")}</p><h2 class="modal-title">${esc(d.studentNameBn || d.studentName)}</h2>
+          <p class="muted">${esc(tr(d.className))}${d.group ? ` · ${esc(tr(d.group))}` : ""} · ${L("শিক্ষাবর্ষ", "Academic year")} ${esc(bnNum(S.admissionSession))}</p></div>
+        </div>
+        <p class="pv-note">${icon("info", "sm")}<span>${L("জমা দেওয়ার আগে সব তথ্য ভালোভাবে মিলিয়ে নিন। কোনো ভুল থাকলে “সংশোধন করুন” বা “সম্পাদনা” চাপুন।", "Check every detail before submitting. If something is wrong, press “Make changes” or “Edit”.")}</span></p>
+        ${sec(1, "শিক্ষার্থীর তথ্য", [["শিক্ষার্থীর নাম (বাংলায়)", v(d.studentNameBn)], ["Student name (English)", v(d.studentName)], ["জন্ম তারিখ", v(dob)], ["জন্ম নিবন্ধন নম্বর", v(d.birthReg)], ["লিঙ্গ", v(d.gender)], ["রক্তের গ্রুপ", v(d.blood)], ["ভর্তিচ্ছু শ্রেণি", v(d.className)], ...(d.group ? [["বিভাগ", v(d.group)]] : []), ["জন্ম নিবন্ধন সনদ", file("birthCertDoc")]])}
+        ${sec(2, "পিতা-মাতা ও অভিভাবকের তথ্য", [["পিতার নাম", v(d.fatherName)], ["পিতার জাতীয় পরিচয়পত্র (NID) নম্বর", v(d.fatherNid)], ["পিতার জাতীয় পরিচয়পত্রের কপি", file("fatherNidDoc")], ["মাতার নাম", v(d.motherName)], ["মাতার জাতীয় পরিচয়পত্র (NID) নম্বর", v(d.motherNid)], ["মাতার জাতীয় পরিচয়পত্রের কপি", file("motherNidDoc")], ["অভিভাবকের মোবাইল", v(d.guardianPhone)], ["অভিভাবকের পেশা", v(d.guardianJob)]])}
+        ${sec(3, "ঠিকানা", [["বর্তমান ঠিকানা", v(d.address)], ["স্থায়ী ঠিকানা", d.sameAddress ? `${v(d.permanentAddress)} <small class="muted">(${L("বর্তমান ঠিকানার মতো", "same as present")})</small>` : v(d.permanentAddress)]])}
+        ${sec(4, "উপবৃত্তি ও ব্যাংক হিসাব", d.stipend || d.stipendAccountNo ? [["উপবৃত্তি", d.stipend ? L("পাচ্ছে", "Receiving") : L("পাচ্ছে না", "Not receiving")], ["ব্যাংক / মোবাইল ব্যাংকিং", v(d.stipendBank === "অন্যান্য" ? d.stipendBankOther : d.stipendBank)], ["হিসাব নম্বর", v(d.stipendAccountNo)], ["হিসাবধারীর নাম", v(d.stipendAccountName)], ["হিসাবধারীর সম্পর্ক", d.stipendOwn ? L("শিক্ষার্থী নিজে", "The student") : v(d.stipendRelation)]] : [["উপবৃত্তি", L("পাচ্ছে না", "Not receiving")]])}
+        ${sec(5, "পূর্ববর্তী শিক্ষা", [["পূর্ববর্তী প্রতিষ্ঠানের নাম", v(d.prevInstitution)], ["সর্বশেষ পরীক্ষার ফলাফল / জিপিএ", v(d.prevResult)], ["অন্যান্য তথ্য", v(d.notes)]])}
+        <div class="pv-actions"><button type="button" class="btn btn-ghost" data-fix>${icon("arrowLeft", "sm")}${L("সংশোধন করুন", "Make changes")}</button><button type="button" class="btn btn-gold btn-lg" data-ok>${icon("check", "sm")}${L("ঠিক আছে, আবেদন জমা দিন", "OK, submit application")}</button></div>
+      </div>`;
+      const m = modal(html, { wide: true });
+      m.el.classList.add("pv-modal");
+      m.el.querySelector("[data-fix]").onclick = () => m.close();
+      m.el.querySelectorAll("[data-edit]").forEach(b => b.onclick = () => { m.close(); goStep(Number(b.dataset.edit)); });
+      m.el.querySelector("[data-ok]").onclick = () => { m.close(); send(); };
+      m.el.querySelector("[data-ok]").focus();
+    };
+
+    f.addEventListener("submit", e => {
       e.preventDefault();
       if (E.sameAddress.checked) syncSame();
       if (!check()) return;
+      preview();
+    });
+
+    const send = async () => {
       const btn = f.querySelector("[type=submit]"); btn.disabled = true;
       const alpha = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789", rnd = crypto.getRandomValues(new Uint8Array(7));
       const id = "SIAM" + String(new Date().getFullYear()).slice(2) + "-" + [...rnd].map(b => alpha[b % alpha.length]).join("");
@@ -367,19 +455,7 @@ const pages = {
         }
         // 2) the application (disabled permanent-address fields are copied explicitly)
         btn.textContent = tr("জমা হচ্ছে…");
-        const same = E.sameAddress.checked;
-        if (same) $$("#perWrap input, #perWrap select").forEach(el => { el.disabled = false; });
-        const data = Object.fromEntries(new FormData(f));
-        if (same) $$("#perWrap input, #perWrap select").forEach(el => { el.disabled = true; });
-        for (const k of ["photo", "agree", "birthCertDoc", "fatherNidDoc", "motherNidDoc"]) delete data[k];
-        Object.keys(data).forEach(k => data[k] = String(data[k]).trim().slice(0, 600));
-        for (const k of ["birthReg", "fatherNid", "motherNid", "prePostCode", "perPostCode"]) data[k] = toLatin(data[k] || "").replace(/\D/g, "");
-        data.sameAddress = same ? "1" : ""; data.stipend = E.stipend.checked ? "1" : ""; data.stipendOwn = E.stipendOwn.checked ? "1" : "";
-        if (data.stipendOwn) data.stipendRelation = "";
-        if (data.stipendBank !== "অন্যান্য") data.stipendBankOther = "";
-        for (const p of ["pre", "per"]) if (data[p + "Upazila"] !== "অন্যান্য") data[p + "UpazilaOther"] = "";
-        data.address = joinAddress(data, "pre");
-        data.permanentAddress = joinAddress(data, "per");
+        const data = collect();
         const rec = { ...data, ...files, photo, session: String(S.admissionSession), status: "Pending", adminNote: "", createdAt: Date.now() };
         await store.submitAdmission(id, rec);
         $("#admDone").hidden = false; f.hidden = true;
@@ -395,7 +471,7 @@ const pages = {
         toast(err.message && !/permission|insufficient/i.test(err.message) ? err.message : "আবেদন জমা হয়নি। আবার চেষ্টা করুন।", "err");
         btn.disabled = false; btn.textContent = tr("আবেদন জমা দিন");
       }
-    });
+    };
     $("#trackForm").addEventListener("submit", async e => {
       e.preventDefault();
       const out = $("#trackOut"), id = $("#trackId").value.trim().toUpperCase();
@@ -602,25 +678,6 @@ function heroSlider(images) {
   $("#heroSlides").addEventListener("touchend", e => { if (x0 === null) return; const dx = e.changedTouches[0].clientX - x0; if (Math.abs(dx) > 50) { go(i + (dx < 0 ? 1 : -1)); play(); } x0 = null; });
   document.addEventListener("visibilitychange", () => document.hidden ? stop() : play());
   go(0); play();
-}
-
-/** Admission form: step bar that shows which section is on screen and
-    ticks off each section once its required fields are filled. */
-function formSteps(f) {
-  const steps = $$(".form-steps a", f), secs = $$("fieldset[data-step]", f);
-  if (!steps.length) return;
-  const mark = () => steps.forEach(a => {
-    const req = secs.filter(s => s.dataset.step === a.dataset.step).flatMap(s => $$("[required]", s)).filter(el => !el.disabled && !el.closest("[hidden]"));
-    a.classList.toggle("done", req.length > 0 && req.every(el => el.type === "checkbox" ? el.checked : String(el.value).trim() && el.checkValidity()));
-  });
-  f.addEventListener("input", mark); f.addEventListener("change", mark); mark();
-  const setCur = n => steps.forEach(a => { const on = a.dataset.step === n; a.classList.toggle("current", on); if (on) a.setAttribute("aria-current", "step"); else a.removeAttribute("aria-current"); });
-  setCur("1");
-  if ("IntersectionObserver" in window) {
-    const io = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) { setCur(e.target.dataset.step); const a = steps.find(x => x.classList.contains("current")); a?.parentElement.scrollTo?.({ left: a.offsetLeft - 16, behavior: "smooth" }); } }), { rootMargin: "-35% 0px -60% 0px" });
-    secs.forEach(s => io.observe(s));
-  }
-  steps.forEach(a => a.addEventListener("click", e => { e.preventDefault(); const t = $(a.getAttribute("href")); t?.scrollIntoView({ behavior: reduceMotion ? "auto" : "smooth", block: "start" }); t?.querySelector("input:not([type=file]):not([type=checkbox]),select")?.focus({ preventScroll: true }); }));
 }
 
 /** Fade sections in as they scroll into view. */
