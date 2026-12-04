@@ -475,6 +475,22 @@ function backToTop() {
   addEventListener("scroll", onScroll, { passive: true }); onScroll();
 }
 
+/** Load the next page in the background as soon as the visitor points at
+    (or touches) a link, so the click itself opens it almost at once. */
+function prefetchOnIntent() {
+  const done = new Set([location.pathname]);
+  const go = e => {
+    const a = e.target.closest?.("a[href]"); if (!a || a.target === "_blank") return;
+    let u; try { u = new URL(a.href, location.href); } catch { return; }
+    if (u.origin !== location.origin || !/\.html$|\/$/.test(u.pathname) || done.has(u.pathname)) return;
+    done.add(u.pathname);
+    const l = document.createElement("link"); l.rel = "prefetch"; l.href = u.pathname; document.head.appendChild(l);
+  };
+  document.addEventListener("pointerover", go, { passive: true });
+  document.addEventListener("touchstart", go, { passive: true });
+  document.addEventListener("focusin", go);
+}
+
 /** This repository used to host another app with a service worker at the same
     address; remove any such leftover worker so it can't serve stale pages. */
 function cleanupOldServiceWorkers() {
@@ -508,7 +524,7 @@ initLang();
   ticker();
   setupReveal();
   backToTop();
-  cleanupOldServiceWorkers();
+  cleanupOldServiceWorkers(); prefetchOnIntent();
   try { await pages[page]?.(); } catch (e) { console.error(e); }
   applyLang(); // re-apply language after dynamic content
 })();
