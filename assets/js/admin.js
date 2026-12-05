@@ -8,6 +8,29 @@ import { openStaffForm, printStaffForms, exportStaffCSV, staffProgress, STAFF_DO
 let STAFF = {}; // teacherId → private staff record (admin only)
 const loadStaff = async () => { STAFF = Object.fromEntries((await store.list("staffRecords")).map(r => [r.teacherId || r.id, r])); };
 import { DEFAULT_SETTINGS } from "./config.js";
+import { initLang, setLang, isEn, addDict, translatePage, tr, trHTML } from "./i18n.js";
+import { ADMIN_DICT } from "./admin-dict.js";
+
+// ===================================================================== Language
+// The admin portal has its own Bangla / English choice, separate from the website's.
+initLang("siam_admin_lang");
+if (isEn()) {
+  addDict(ADMIN_DICT);
+  translatePage();
+  // Browser dialogs and print pages are not part of the page, so translate them too.
+  for (const f of ["alert", "confirm", "prompt"]) { const o = window[f].bind(window); window[f] = (m, ...a) => o(tr(m), ...a); }
+  const open = window.open.bind(window);
+  window.open = (...a) => {
+    const w = open(...a);
+    if (w) try { const d = w.document, write = d.write.bind(d); d.write = (...h) => write(...h.map(x => trHTML(String(x)))); } catch { }
+    return w;
+  };
+}
+$$("[data-admin-lang]").forEach(b => {
+  b.textContent = isEn() ? "বাংলা" : "English";
+  b.title = isEn() ? "বাংলায় দেখুন" : "View in English";
+  b.addEventListener("click", () => setLang(isEn() ? "bn" : "en"));
+});
 
 let S = null, USER = null;
 const view = () => $("#view");
@@ -505,7 +528,7 @@ function editRecord(key, rec, done) {
   const recForForm = rec && R.fields.some(f => f.name === "createdAt") ? { ...rec, createdAt: new Date(rec.createdAt || Date.now()).toISOString().slice(0, 10) } : rec;
   const m = modal(`<h2 class="modal-title">${rec ? "সম্পাদনা" : "নতুন " + R.title}</h2>
     <form class="form-grid admin-form">${R.fields.map(f => fieldHtml(f, recForForm)).join("")}
-    <div class="full form-actions"><button type="button" class="btn btn-ghost" data-cancel>বাতিল</button><button class="btn btn-primary" type="submit">সংরক্ষণ করুন</button></div></form>`, { wide: true });
+    <div class="full form-actions"><button type="button" class="btn btn-ghost" data-cancel>বাতিল করুন</button><button class="btn btn-primary" type="submit">সংরক্ষণ করুন</button></div></form>`, { wide: true });
   const form = $("form", m.el);
   bindFileFields(form, R.folder);
   bindAddr(form); bindPrivDocs(form, rec?.id || "new-" + Date.now().toString(36));
@@ -967,7 +990,7 @@ const VIEWS = {
       const m = modal(`<h2 class="modal-title">অন্য শ্রেণি থেকে বিষয় কপি</h2><p class="muted">নির্বাচিত শ্রেণির সব বিষয় (কোড, নম্বরসহ) <b>${esc(cls)}</b>-এ কপি হবে।</p>
         <form class="form-grid"><label class="full">কোন শ্রেণি থেকে<select name="from">${CLASS_NAMES.filter(c => c !== cls).map(c => `<option value="${esc(c)}">${esc(c)} (${bnNum(subjectsFor(S, c).length)}টি বিষয়)</option>`).join("")}</select></label>
         <label class="check full"><input type="checkbox" name="replace" checked> বর্তমান তালিকা মুছে প্রতিস্থাপন করুন</label>
-        <div class="full form-actions"><button type="button" class="btn btn-ghost" data-cancel>বাতিল</button><button class="btn btn-primary">কপি করুন</button></div></form>`);
+        <div class="full form-actions"><button type="button" class="btn btn-ghost" data-cancel>বাতিল করুন</button><button class="btn btn-primary">কপি করুন</button></div></form>`);
       const f = $("form", m.el); $("[data-cancel]", f).onclick = m.close;
       f.addEventListener("submit", e => {
         e.preventDefault(); readRows();
@@ -1127,7 +1150,7 @@ function editResult(rec, combo, done) {
       <div class="btn-row"><button type="button" class="btn btn-sm btn-ghost" id="addSub">+ বিষয় যোগ</button><button type="button" class="btn btn-sm btn-ghost" id="loadSub">শ্রেণির বিষয় তালিকা লোড</button></div>
       <div class="live-sum" id="liveSum"></div>
       <label class="check"><input type="checkbox" name="published" ${base.published ? "checked" : ""}> ওয়েবসাইটে প্রকাশ করুন</label>
-      <div class="form-actions"><button type="button" class="btn btn-ghost" data-cancel>বাতিল</button><button class="btn btn-primary" type="submit">সংরক্ষণ করুন</button></div>
+      <div class="form-actions"><button type="button" class="btn btn-ghost" data-cancel>বাতিল করুন</button><button class="btn btn-primary" type="submit">সংরক্ষণ করুন</button></div>
     </form>`, { wide: true });
   const f = $("form", m.el), tb = $("#subRows", f);
   const rowHtml = s => { const full = s.full || 100; const pass = s.pass === "" || s.pass == null ? defaultPass(full) : s.pass;

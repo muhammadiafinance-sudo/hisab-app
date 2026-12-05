@@ -54,6 +54,10 @@ code { padding: 1px 6px; font-family: var(--mono); font-size: .85em; background:
 .admin-top .menu-btn { display: none; }
 .top-right { display: flex; align-items: center; gap: 12px; }
 .top-right .user { max-width: 200px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: .875rem; color: var(--muted); }
+.login-card { position: relative; }
+.login-card .login-lang { position: absolute; top: 14px; right: 14px; width: auto; margin: 0; }
+.admin-lang { font-family: "Inter", "Hind Siliguri", sans-serif; min-width: 4.6em; justify-content: center; }
+html[lang="en"] .admin-lang { font-family: "Hind Siliguri", sans-serif; }
 .mode-pill { padding: 1px 10px; font-size: .75rem; font-weight: 500; border-radius: 999px; border: 1px solid; }
 .mode-pill.demo { color: var(--warn); background: var(--warn-bg); border-color: #fedf89; }
 .mode-pill.firebase { color: var(--ok); background: var(--ok-bg); border-color: #abefc6; }
@@ -277,7 +281,7 @@ code { padding: 1px 6px; font-family: var(--mono); font-size: .85em; background:
 .cert-table th { white-space: normal; vertical-align: bottom; line-height: 1.35; }
 .cert-table td small { display: block; font-size: .8rem; line-height: 1.4; }
 .cert-table td.num { white-space: nowrap; font-variant-numeric: tabular-nums; }
-.cert-table td[data-l="নাম"] { min-width: 7.5em; }
+.cert-table td.c-name { min-width: 7.5em; }
 @media (min-width: 701px) { .admin-body .cert-table th, .admin-body .cert-table td { padding-left: 9px; padding-right: 9px; } }
 .cert-table .stu-name { font-size: .95rem; font-weight: 600; text-align: left; }
 @media (max-width: 700px) {
