@@ -632,7 +632,7 @@ export const ADMIN_DICT = {
   "কাগজ — সম্পাদনা": "Document — edit",
   "নতুন গুরুত্বপূর্ণ কাগজ": "New important document",
   "যেমন: মাদ্রাসার স্বীকৃতিপত্র": "e.g. Recognition letter of the madrasha",
-  "ধরন": "Type",
+  "ধরন": "Category",
   "স্মারক / দলিল নম্বর": "Memo / deed number",
   "যেমন: ৩৭.০২.০০০০.১০৫.১৮.০০১": "e.g. 37.02.0000.105.18.001",
   "যেমন: মূল কপি অফিসের আলমারিতে": "e.g. Original copy kept in the office cabinet",
@@ -644,5 +644,16 @@ export const ADMIN_DICT = {
   "কমপক্ষে একটি ফাইল দিন": "Add at least one file",
   "(প্রতিটির শিরোনাম লিখে ফাইল দিন — যত খুশি যোগ করা যাবে)": "(give each a title and a file — add as many as you need)",
   "আরও সংযুক্তি যোগ করুন": "Add another attachment",
-  "বন্ধ করুন": "Close"
+  "বন্ধ করুন": "Close",
+  "সাজান:": "Sort by:",
+  "সাজান": "Sort by",
+  "বছর": "Year",
+  "সকল বছর": "All years",
+  "তারিখ ছাড়া": "Undated",
+  "বছর — নতুন থেকে পুরনো": "Year — newest first",
+  "বছর — পুরনো থেকে নতুন": "Year — oldest first",
+  "সর্বশেষ যোগ করা": "Recently added",
+  "শিরোনাম (ক–হ / A–Z)": "Title (A–Z)",
+  "ধরন অনুযায়ী": "By category",
+  "{} সাল": "{}"
 };
