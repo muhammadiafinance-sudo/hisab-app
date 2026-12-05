@@ -1,5 +1,5 @@
 // Admin portal
-import { $, $$, esc, safeUrl, bnNum, fmtDate, CLASSES, GROUPS, EXAMS, NOTICE_CATS, DEFAULT_SUBJECTS, subjectsFor, normSubject, defaultPass, computeResult, toast, modal, avatar, downloadFile, toCSV, parseCSV, LOGO_SVG, icon, hydrateIcons, BANKS, RELATIONS, onStipend, joinAddress } from "./common.js";
+import { $, $$, esc, safeUrl, bnNum, fmtDate, CLASSES, GROUPS, EXAMS, NOTICE_CATS, DEFAULT_SUBJECTS, subjectsFor, normSubject, defaultPass, computeResult, toast, modal, avatar, downloadFile, toCSV, parseCSV, LOGO_SVG, icon, hydrateIcons, emptyState, BANKS, RELATIONS, onStipend, joinAddress } from "./common.js";
 import * as store from "./store.js";
 import { screenSheet, printSheets } from "./marksheet.js";
 import { certificatesView } from "./certificates.js";
@@ -86,7 +86,7 @@ const statusBadge = s => { const x = STATUS[s] || [s, "warn"]; return `<span cla
     catch (err) { $("#setupMsg").textContent = err.message; b.disabled = false; }
   });
   $("#logoutBtn").addEventListener("click", () => store.logout());
-  $("#sideToggle").addEventListener("click", () => $("#sidebar").classList.toggle("open"));
+  setupShell();
 
   try {
     await store.onAuth(onUser);
@@ -117,6 +117,8 @@ async function onUser(user, info = {}) {
     USER = user; S = await store.getSettings(true);
     $("#loginView").hidden = true; $("#setupView").hidden = true; $("#appView").hidden = false;
     $("#userEmail").textContent = user.name || user.email;
+    $("#userPopName").textContent = user.email || user.name || "";
+    $("#sbName").textContent = (isEn() ? S.nameEn : S.nameBn) || S.nameBn || $("#sbName").textContent;
     buildNav(); route();
 }
 
@@ -139,8 +141,34 @@ const SECTIONS = [
   ["settings", "settings", "সেটিংস"],
   ["backup", "database", "ব্যাকআপ"]
 ];
+// ---- Shell: collapsible sidebar (desktop), slide-in menu (phone), profile menu
+const isPhone = () => matchMedia("(max-width: 900px)").matches;
+function setMenu(open) {
+  $("#sidebar").classList.toggle("open", open); $("#sideShade").hidden = !open;
+  $("#sideToggle").setAttribute("aria-expanded", open);
+}
+function setupShell() {
+  const app = $("#appView");
+  try { app.classList.toggle("collapsed", localStorage.getItem("siam_side") === "min"); } catch { }
+  $("#sideToggle").addEventListener("click", () => {
+    if (isPhone()) return setMenu(!$("#sidebar").classList.contains("open"));
+    const min = app.classList.toggle("collapsed");
+    try { localStorage.setItem("siam_side", min ? "min" : ""); } catch { }
+  });
+  $("#sideShade").addEventListener("click", () => setMenu(false));
+  const btn = $("#userBtn"), pop = $("#userPop");
+  const showPop = on => { pop.hidden = !on; btn.setAttribute("aria-expanded", on); };
+  btn.addEventListener("click", e => { e.stopPropagation(); showPop(pop.hidden); });
+  document.addEventListener("click", e => { if (!pop.hidden && !e.target.closest(".user-menu")) showPop(false); });
+  document.addEventListener("keydown", e => { if (e.key === "Escape") { showPop(false); if (isPhone()) setMenu(false); } });
+  pop.addEventListener("click", e => { if (e.target.closest("a")) showPop(false); });
+  document.addEventListener("click", e => { const a = e.target.closest("a[data-goto]"); if (a) GOTO = a.dataset.goto; });
+}
+let GOTO = "";  // element to scroll to after the next page loads (profile menu → password)
+
+
 function buildNav() {
-  $("#sideNav").innerHTML = SECTIONS.map(([k, i, t]) => `<a href="#${k}" data-k="${k}">${icon(i)}<span>${t}</span><em data-badge="${k}"></em></a>`).join("");
+  $("#sideNav").innerHTML = SECTIONS.map(([k, i, t]) => `<a href="#${k}" data-k="${k}" title="${t}">${icon(i)}<span>${t}</span><em data-badge="${k}"></em></a>`).join("");
   window.addEventListener("hashchange", route);
   refreshBadges();
 }
@@ -155,10 +183,13 @@ async function route() {
   const k = (location.hash.slice(1) || "dashboard").split("?")[0];
   const sec = SECTIONS.find(s => s[0] === k) || SECTIONS[0];
   $$("#sideNav a").forEach(a => a.classList.toggle("active", a.dataset.k === sec[0]));
-  $("#viewTitle").textContent = sec[2];
-  $("#sidebar").classList.remove("open");
+  $("#viewTitle").innerHTML = `<span class="vt-ic">${icon(sec[1])}</span><span>${sec[2]}</span>`;
+  if (isPhone()) setMenu(false);
   view().innerHTML = `<div class="loading">লোড হচ্ছে…</div>`;
-  try { await (VIEWS[sec[0]] || VIEWS.dashboard)(); }
+  try {
+    await (VIEWS[sec[0]] || VIEWS.dashboard)();
+    if (GOTO) { const el = document.getElementById(GOTO); GOTO = ""; if (el?.tagName === "BUTTON") el.click(); else if (el) { el.scrollIntoView({ behavior: "smooth", block: "center" }); el.querySelector("input")?.focus({ preventScroll: true }); } }
+  }
   catch (e) { console.error(e); view().innerHTML = `<div class="empty">লোড করা যায়নি: ${esc(e.message)}<br><small>Firebase rules ও ইন্টারনেট সংযোগ যাচাই করুন।</small></div>`; }
 }
 
@@ -292,7 +323,7 @@ function readForm(form, fields) {
 // ===================================================================== Generic CRUD
 const RES = {
   notices: {
-    title: "নোটিশ", folder: "notices",
+    title: "নোটিশ", folder: "notices", emptyTitle: "কোনো নোটিশ নেই", emptySub: "নতুন নোটিশ প্রকাশ করুন",
     fields: [
       { name: "title", label: "শিরোনাম", required: true, full: true },
       { name: "category", label: "ক্যাটাগরি", type: "select", options: NOTICE_CATS },
@@ -306,7 +337,7 @@ const RES = {
     search: x => x.title + " " + x.body, dateField: "createdAt"
   },
   events: {
-    title: "অনুষ্ঠান", folder: "events",
+    title: "অনুষ্ঠান", folder: "events", emptyTitle: "কোনো অনুষ্ঠান নেই", emptySub: "নতুন অনুষ্ঠান বা কার্যক্রম যোগ করুন",
     fields: [
       { name: "title", label: "অনুষ্ঠান / কার্যক্রম", required: true, full: true },
       { name: "date", label: "তারিখ", type: "date", required: true },
@@ -317,7 +348,7 @@ const RES = {
     sort: (a, b) => (b.date || "").localeCompare(a.date || ""), search: x => x.title
   },
   routines: {
-    title: "রুটিন", folder: "routines",
+    title: "রুটিন", folder: "routines", emptyTitle: "কোনো রুটিন নেই", emptySub: "ক্লাস বা পরীক্ষার রুটিন যোগ করুন",
     fields: [
       { name: "title", label: "শিরোনাম", required: true, full: true, attrs: 'placeholder="যেমন: ২০২৭ শিক্ষাবর্ষের ক্লাস রুটিন"' },
       { name: "type", label: "ধরন", type: "select", options: ["ক্লাস রুটিন", "পরীক্ষার সময়সূচি", "সিলেবাস", "অন্যান্য"] },
@@ -330,7 +361,7 @@ const RES = {
     search: x => x.title
   },
   gallery: {
-    title: "ছবি", folder: "gallery",
+    title: "ছবি", folder: "gallery", emptyTitle: "গ্যালারিতে কোনো ছবি নেই", emptySub: "নতুন ছবি যোগ করুন",
     fields: [
       { name: "imageUrl", label: "ছবি", type: "file", accept: "image/*", required: true, full: true },
       { name: "title", label: "ক্যাপশন" },
@@ -342,7 +373,7 @@ const RES = {
     search: x => (x.title || "") + " " + (x.album || "")
   },
   downloads: {
-    title: "ফাইল", folder: "downloads",
+    title: "ফাইল", folder: "downloads", emptyTitle: "কোনো ফাইল নেই", emptySub: "ডাউনলোডের জন্য নতুন ফাইল যোগ করুন",
     fields: [
       { name: "title", label: "শিরোনাম", required: true, full: true },
       { name: "category", label: "ক্যাটাগরি", attrs: 'placeholder="যেমন: ফরম, সিলেবাস, প্রজ্ঞাপন"' },
@@ -353,7 +384,7 @@ const RES = {
     search: x => x.title + " " + (x.category || "")
   },
   teachers: {
-    title: "ব্যক্তি", folder: "people",
+    title: "ব্যক্তি", folder: "people", emptyTitle: "কোনো শিক্ষক/কর্মচারী নেই", emptySub: "নতুন শিক্ষক, কর্মচারী বা কমিটি সদস্য যোগ করুন",
     fields: [
       { name: "category", label: "ধরন", type: "select", options: [["teacher", "শিক্ষক-শিক্ষিকা"], ["staff", "কর্মচারী"], ["committee", "পরিচালনা কমিটি"]] },
       { name: "name", label: "নাম", required: true },
@@ -374,7 +405,7 @@ const RES = {
     sort: (a, b) => (Number(a.order) || 999) - (Number(b.order) || 999), search: x => x.name + " " + x.designation + " " + (x.subject || "")
   },
   students: {
-    title: "শিক্ষার্থী", folder: "students",
+    title: "শিক্ষার্থী", folder: "students", emptyTitle: "কোনো শিক্ষার্থী নেই", emptySub: "নতুন শিক্ষার্থী যোগ করুন অথবা CSV থেকে আমদানি করুন",
     fields: [
       { type: "heading", name: "_h1", label: "শিক্ষার্থীর তথ্য", icon: "user" },
       { name: "photoUrl", label: "শিক্ষার্থীর ছবি", type: "file", accept: "image/*", full: true },
@@ -456,7 +487,7 @@ function crudView(key) {
     if (key === "teachers") await loadStaff();
     view().innerHTML = `
       <div class="toolbar">
-        <div class="search">${icon("search")}<input type="search" id="q" placeholder="খুঁজুন…"></div>
+        <div class="search grow">${icon("search")}<input type="search" id="q" placeholder="খুঁজুন…"></div>
         ${R.filter ? `<select id="flt">${R.filter.options.map(([v, l]) => `<option value="${esc(v)}">${esc(l)}</option>`).join("")}</select>` : ""}
         <span class="spacer"></span>
         ${R.extra ? `<button class="btn btn-ghost" id="impBtn">${icon("upload")}CSV আমদানি</button><button class="btn btn-ghost" id="expBtn">${icon("download")}CSV রপ্তানি</button><button class="btn btn-ghost" id="idBtn">${icon("idcard")}আইডি কার্ড</button>` : ""}
@@ -471,13 +502,17 @@ function crudView(key) {
       const q = $("#q").value.trim().toLowerCase(), fv = $("#flt")?.value || "";
       return all.filter(x => (!fv || (x[R.filter.name] || (R.filter.name === "category" ? "teacher" : "")) === fv) && (!q || String(R.search(x)).toLowerCase().includes(q)));
     };
+    const secIcon = (SECTIONS.find(x => x[0] === key) || [, "file"])[1];
+    const noData = () => all.length
+      ? emptyState("search", "কিছু পাওয়া যায়নি", "অন্য কিছু লিখে খুঁজে দেখুন", "in-card")
+      : emptyState(secIcon, R.emptyTitle || "কোনো তথ্য নেই", R.emptySub || `"+ নতুন ${R.title}" বাটনে ক্লিক করে যোগ করুন।`, "in-card");
     const draw = () => {
       const f = filtered();
-      $("#count").textContent = `মোট ${bnNum(f.length)}টি`;
-      if (R.table) { $("#tbl").innerHTML = f.length ? R.table(f, $("#flt")?.value || "") : `<div class="empty">কোনো তথ্য নেই। "+ নতুন ${R.title}" বাটনে ক্লিক করে যোগ করুন।</div>`; return; }
+      $("#count").textContent = f.length ? `মোট ${bnNum(f.length)}টি` : "";
+      if (R.table) { $("#tbl").innerHTML = f.length ? R.table(f, $("#flt")?.value || "") : `${noData()}`; return; }
       $("#tbl").innerHTML = f.length ? `<table class="table"><thead><tr>${R.cols.map(c => `<th>${c[0]}</th>`).join("")}<th class="act">কার্যক্রম</th></tr></thead><tbody>${f.map(x => `<tr>${R.cols.map(c => `<td>${c[1](x) ?? ""}</td>`).join("")}<td class="act">
         ${"published" in x || R.fields.some(f => f.name === "published") ? `<button class="icon-btn" data-toggle="${esc(x.id)}" title="${x.published ? "অপ্রকাশ" : "প্রকাশ"} করুন">${icon(x.published ? "eyeOff" : "eye")}</button>` : ""}
-        ${R.rowActions ? R.rowActions(x) : ""}<button class="icon-btn" data-edit="${esc(x.id)}" title="সম্পাদনা">${icon("edit")}</button><button class="icon-btn danger" data-del="${esc(x.id)}" title="মুছুন">${icon("trash")}</button></td></tr>`).join("")}</tbody></table>` : `<div class="empty">কোনো তথ্য নেই। "+ নতুন ${R.title}" বাটনে ক্লিক করে যোগ করুন।</div>`;
+        ${R.rowActions ? R.rowActions(x) : ""}<button class="icon-btn" data-edit="${esc(x.id)}" title="সম্পাদনা">${icon("edit")}</button><button class="icon-btn danger" data-del="${esc(x.id)}" title="মুছুন">${icon("trash")}</button></td></tr>`).join("")}</tbody></table>` : noData();
     };
     $("#q").addEventListener("input", draw); $("#flt")?.addEventListener("change", draw); draw();
     const reload = async () => { all = await store.list(key); if (R.sort) all.sort(R.sort); draw(); };
@@ -692,17 +727,19 @@ const VIEWS = {
     const cols = ["students", "admissions", "notices", "results", "teachers", "messages"];
     const data = Object.fromEntries(await Promise.all(cols.map(async c => [c, await store.list(c)])));
     const pending = data.admissions.filter(a => a.status === "Pending"), newMsg = data.messages.filter(m => m.status === "New");
+    const counts = CLASS_NAMES.map(c => data.students.filter(s => s.className === c).length), mx = Math.max(1, ...counts);
+    const panel = (ic, title, href, body, cls = "") => `<section class="dpanel ${cls}"><header><h3>${icon(ic)}<span>${title}</span></h3>${href ? `<a href="${href}">বিস্তারিত দেখুন ${icon("arrowRight", "sm")}</a>` : ""}</header><div class="dp-body">${body}</div></section>`;
     view().innerHTML = `
       <div class="stat-cards">
         ${[["cap", "শিক্ষার্থী", data.students.length, "students"], ["inbox", "অপেক্ষমাণ আবেদন", pending.length, "admissions"], ["bell", "নোটিশ", data.notices.length, "notices"], ["chart", "ফলাফল রেকর্ড", data.results.length, "results"], ["users", "শিক্ষক-কর্মচারী", data.teachers.length, "teachers"], ["mail", "নতুন বার্তা", newMsg.length, "messages"]]
-        .map(([i, l, n, k]) => `<a class="stat-card" href="#${k}"><span class="stat-ic">${icon(i)}</span><div><b>${bnNum(n)}</b><small>${l}</small></div></a>`).join("")}
+        .map(([i, l, n, k], j) => `<a class="stat-card tone-${j + 1}" href="#${k}"><span class="stat-ic">${icon(i)}</span><div><b>${bnNum(n)}</b><small>${l}</small></div></a>`).join("")}
       </div>
-      <div class="quick-actions"><a class="btn btn-primary" href="#notices">${icon("plus")}নোটিশ</a><a class="btn btn-ghost" href="#results">${icon("plus")}ফলাফল</a><a class="btn btn-ghost" href="#students">শিক্ষার্থী তালিকা</a><a class="btn btn-ghost" href="#settings">সেটিংস</a><a class="btn btn-ghost" href="index.html" target="_blank">ওয়েবসাইট দেখুন ${icon("external", "sm")}</a></div>
+      <div class="quick-actions"><a class="btn btn-primary" href="#notices" data-goto="addBtn">${icon("plus")}নতুন নোটিশ</a><a class="btn btn-ghost" href="#results" data-goto="rAdd">${icon("plus")}নতুন ফলাফল</a><a class="btn btn-ghost" href="#students">${icon("cap")}শিক্ষার্থী তালিকা</a><a class="btn btn-ghost" href="#admissions">${icon("inbox")}ভর্তি আবেদন</a><a class="btn btn-ghost" href="#settings">${icon("settings")}সেটিংস</a><a class="btn btn-ghost" href="index.html" target="_blank" rel="noopener">${icon("external")}ওয়েবসাইট দেখুন</a></div>
       <div class="dash-grid">
-        <div class="panel"><h3>সাম্প্রতিক ভর্তি আবেদন</h3>${data.admissions.slice(0, 6).map(a => `<a class="mini-row" href="#admissions"><span>${esc(a.studentNameBn || a.studentName)}<small>${esc(a.className)} · ${fmtDate(a.createdAt)}</small></span>${statusBadge(a.status)}</a>`).join("") || `<p class="muted">কোনো আবেদন নেই</p>`}</div>
-        <div class="panel"><h3>সাম্প্রতিক বার্তা</h3>${data.messages.slice(0, 6).map(m => `<a class="mini-row" href="#messages"><span>${esc(m.name)}<small>${esc((m.subject || m.message || "").slice(0, 60))}</small></span>${m.status === "New" ? `<span class="badge warn">নতুন</span>` : ""}</a>`).join("") || `<p class="muted">কোনো বার্তা নেই</p>`}</div>
-        <div class="panel"><h3>শ্রেণিভিত্তিক শিক্ষার্থী</h3>${CLASS_NAMES.map(c => { const n = data.students.filter(s => s.className === c).length, mx = Math.max(1, ...CLASS_NAMES.map(k => data.students.filter(s => s.className === k).length)); return `<div class="bar-row"><span>${c}</span><div class="bar"><i style="width:${(n / mx) * 100}%"></i></div><b>${bnNum(n)}</b></div>`; }).join("")}</div>
-        <div class="panel"><h3>সর্বশেষ নোটিশ</h3>${data.notices.slice(0, 6).map(n => `<a class="mini-row" href="#notices"><span>${esc(n.title)}<small>${fmtDate(n.createdAt)}</small></span>${yesNo(n.published)}</a>`).join("") || `<p class="muted">কোনো নোটিশ নেই</p>`}</div>
+        ${panel("inbox", "সাম্প্রতিক ভর্তি আবেদন", "#admissions", data.admissions.slice(0, 6).map(a => `<a class="mini-row" href="#admissions"><span class="mr-av">${esc((a.studentNameBn || a.studentName || "?").trim().charAt(0))}</span><span class="mr-t">${esc(a.studentNameBn || a.studentName)}<small>${esc(a.className)} · ${fmtDate(a.createdAt)}</small></span>${statusBadge(a.status)}</a>`).join("") || emptyState("inbox", "কোনো আবেদন নেই", "অনলাইনে ভর্তি আবেদন জমা হলে এখানে দেখা যাবে"))}
+        ${panel("bell", "সাম্প্রতিক নোটিশ", "#notices", data.notices.slice(0, 6).map(n => `<a class="mini-row" href="#notices"><span class="mr-ic">${icon("file")}</span><span class="mr-t">${esc(n.title)}<small>${fmtDate(n.createdAt)}</small></span>${yesNo(n.published)}</a>`).join("") || emptyState("bell", "কোনো নোটিশ নেই", "নতুন নোটিশ প্রকাশ করুন"))}
+        ${panel("chart", "শ্রেণিভিত্তিক শিক্ষার্থী", "#students", (data.students.length ? "" : `<p class="muted small dp-note">এখনো কোনো শিক্ষার্থী যোগ করা হয়নি</p>`) + CLASS_NAMES.map((c, i) => `<div class="bar-row"><span>${c}</span><div class="bar"><i style="width:${(counts[i] / mx) * 100}%"></i></div><b>${bnNum(counts[i])}</b></div>`).join(""))}
+        ${panel("mail", "সাম্প্রতিক বার্তা", "#messages", data.messages.slice(0, 6).map(m => `<a class="mini-row" href="#messages"><span class="mr-ic">${icon("mail")}</span><span class="mr-t">${esc(m.name)}<small>${esc((m.subject || m.message || "").slice(0, 60))}</small></span>${m.status === "New" ? `<span class="badge warn">নতুন</span>` : ""}</a>`).join("") || emptyState("mail", "কোনো বার্তা নেই", "ওয়েবসাইটের যোগাযোগ ফরম থেকে বার্তা এলে এখানে দেখা যাবে"))}
       </div>`;
   },
   notices: crudView("notices"), events: crudView("events"), routines: crudView("routines"), gallery: crudView("gallery"),
@@ -741,7 +778,7 @@ const VIEWS = {
       $("#rSummary").innerHTML = rows.length ? `<span>মোট: <b>${bnNum(rows.length)}</b></span><span>উত্তীর্ণ: <b>${bnNum(pass)}</b></span><span>অনুত্তীর্ণ: <b>${bnNum(rows.length - pass)}</b></span><span>পাসের হার: <b>${bnNum(((pass / rows.length) * 100).toFixed(1))}%</b></span><span>A+: <b>${bnNum(ap)}</b></span><span>প্রকাশিত: <b>${bnNum(pub)}</b></span>` : "";
       $("#rTbl").innerHTML = rows.length ? `<table class="table"><thead><tr><th>রোল</th><th>নাম</th><th>মোট নম্বর</th><th>জিপিএ</th><th>গ্রেড</th><th>মেধাস্থান</th><th>অবস্থা</th><th class="act">কার্যক্রম</th></tr></thead><tbody>${rows.map(r => `<tr><td>${esc(bnNum(r.roll))}</td><td><b>${esc(r.studentName)}</b></td><td>${bnNum(r._c.total)}/${bnNum(r._c.fullTotal)}</td><td>${r._c.gpa.toFixed(2)}</td><td><span class="badge ${r._c.passed ? "ok" : "no"}">${r._c.grade}</span></td><td>${r.position ? bnNum(r.position) : "—"}</td><td>${yesNo(r.published)}</td>
         <td class="act"><button class="icon-btn" data-view="${esc(r.id)}" title="মার্কশিট">${icon("file")}</button><button class="icon-btn" data-toggle="${esc(r.id)}" title="প্রকাশ/অপ্রকাশ">${icon(r.published ? "eyeOff" : "eye")}</button><button class="icon-btn" data-edit="${esc(r.id)}" title="সম্পাদনা">${icon("edit")}</button><button class="icon-btn danger" data-del="${esc(r.id)}" title="মুছুন">${icon("trash")}</button></td></tr>`).join("")}</tbody></table>`
-        : `<div class="empty">এই পরীক্ষার কোনো ফলাফল নেই। "+ নতুন ফলাফল" অথবা "CSV থেকে আমদানি" ব্যবহার করুন।</div>`;
+        : `<div class="table-empty">${emptyState("chart", "কোনো ফলাফল নেই", `"+ নতুন ফলাফল" অথবা "CSV থেকে আমদানি" ব্যবহার করুন।`, "in-card")}</div>`;
     };
     ["#rYear", "#rExam", "#rClass"].forEach(s => $(s).addEventListener("change", load));
     await load();
@@ -796,7 +833,7 @@ const VIEWS = {
     };
     const draw = () => {
       const f = filtered(); $("#count").textContent = `মোট ${bnNum(f.length)}টি আবেদন`;
-      $("#tbl").innerHTML = f.length ? `<table class="table adm-table"><thead><tr><th class="chk"><input type="checkbox" id="chkAll" title="সব অপেক্ষমাণ নির্বাচন"></th><th></th><th>ট্র্যাকিং আইডি</th><th>শিক্ষার্থী</th><th>শ্রেণি</th><th>মোবাইল</th><th>তারিখ</th><th>অবস্থা</th><th class="act"></th></tr></thead><tbody>${f.map(a => `<tr><td class="chk">${a.status === "Admitted" ? "" : `<input type="checkbox" data-chk="${esc(a.id)}" ${picked.has(a.id) ? "checked" : ""}>`}</td><td>${avatar(a.photo, a.studentNameBn || a.studentName)}</td><td><code>${esc(a.id)}</code></td><td><b>${esc(a.studentNameBn)}</b><br><small class="muted">${esc(a.studentName)}</small></td><td>${esc(a.className)}${a.group ? `<br><small>${esc(a.group)}</small>` : ""}</td><td><a href="tel:${esc(a.guardianPhone)}">${esc(a.guardianPhone)}</a></td><td>${fmtDate(a.createdAt)}</td><td>${statusBadge(a.status)}</td><td class="act"><div class="row-btns">${a.status === "Admitted" ? "" : `<button class="btn btn-sm btn-ok" data-admit="${esc(a.id)}" title="তথ্য না দেখেই ভর্তি করে শিক্ষার্থী তালিকায় যুক্ত করুন">${icon("check", "sm")}ভর্তি করুন</button>`}<button class="btn btn-sm btn-ghost" data-open="${esc(a.id)}">${icon("eye", "sm")}দেখুন</button></div></td></tr>`).join("")}</tbody></table>` : `<div class="empty">কোনো আবেদন পাওয়া যায়নি।</div>`;
+      $("#tbl").innerHTML = f.length ? `<table class="table adm-table"><thead><tr><th class="chk"><input type="checkbox" id="chkAll" title="সব অপেক্ষমাণ নির্বাচন"></th><th></th><th>ট্র্যাকিং আইডি</th><th>শিক্ষার্থী</th><th>শ্রেণি</th><th>মোবাইল</th><th>তারিখ</th><th>অবস্থা</th><th class="act"></th></tr></thead><tbody>${f.map(a => `<tr><td class="chk">${a.status === "Admitted" ? "" : `<input type="checkbox" data-chk="${esc(a.id)}" ${picked.has(a.id) ? "checked" : ""}>`}</td><td>${avatar(a.photo, a.studentNameBn || a.studentName)}</td><td><code>${esc(a.id)}</code></td><td><b>${esc(a.studentNameBn)}</b><br><small class="muted">${esc(a.studentName)}</small></td><td>${esc(a.className)}${a.group ? `<br><small>${esc(a.group)}</small>` : ""}</td><td><a href="tel:${esc(a.guardianPhone)}">${esc(a.guardianPhone)}</a></td><td>${fmtDate(a.createdAt)}</td><td>${statusBadge(a.status)}</td><td class="act"><div class="row-btns">${a.status === "Admitted" ? "" : `<button class="btn btn-sm btn-ok" data-admit="${esc(a.id)}" title="তথ্য না দেখেই ভর্তি করে শিক্ষার্থী তালিকায় যুক্ত করুন">${icon("check", "sm")}ভর্তি করুন</button>`}<button class="btn btn-sm btn-ghost" data-open="${esc(a.id)}">${icon("eye", "sm")}দেখুন</button></div></td></tr>`).join("")}</tbody></table>` : emptyState("inbox", "কোনো আবেদন পাওয়া যায়নি।", "", "in-card");
     };
     // ---- Quick admission (approve without opening the application): one row or many at once
     const picked = new Set();
@@ -884,7 +921,7 @@ const VIEWS = {
       const f = filtered();
       $("#count").textContent = `উপবৃত্তিপ্রাপ্ত মোট ${bnNum(f.length)} জন শিক্ষার্থী`;
       $("#sList").innerHTML = f.length ? groups(f).map(([c, l]) => `<section class="stipend-class"><h3>${esc(c)} <span class="muted">(${bnNum(l.length)} জন)</span></h3><div class="table-wrap">${table(l)}</div></section>`).join("")
-        : `<div class="empty">কোনো উপবৃত্তিপ্রাপ্ত শিক্ষার্থী নেই।</div>`;
+        : `<div class="table-empty">${emptyState("wallet", "কোনো উপবৃত্তিপ্রাপ্ত শিক্ষার্থী নেই।", "", "in-card")}</div>`;
     };
     $("#q").addEventListener("input", draw); $("#fClass").addEventListener("change", draw); draw();
     $("#sCsv").onclick = () => downloadFile(`stipend-${Date.now()}.csv`, toCSV(filtered(), [["className", x => x.className], ["group", x => x.group], ["roll", x => x.roll], ["studentId", x => x.studentId], ["name", x => x.name], ["nameEn", x => x.nameEn],
@@ -904,7 +941,7 @@ const VIEWS = {
   async messages() {
     let all = await store.list("messages");
     const draw = () => {
-      view().innerHTML = all.length ? `<div class="msg-list">${all.map(m => `<div class="msg ${m.status === "New" ? "new" : ""}"><div class="msg-head"><b>${esc(m.name)}</b><span class="muted">${esc(m.contact)}</span><span class="muted small">${fmtDate(m.createdAt, { dateStyle: "medium", timeStyle: "short" })}</span></div>${m.subject ? `<h4>${esc(m.subject)}</h4>` : ""}<p class="pre">${esc(m.message)}</p><div class="btn-row">${m.status === "New" ? `<button class="btn btn-sm btn-ghost" data-read="${esc(m.id)}">${icon("check")}পড়া হয়েছে</button>` : `<span class="badge ok">পঠিত</span>`}<button class="btn btn-sm btn-ghost" data-del="${esc(m.id)}">${icon("trash")}মুছুন</button></div></div>`).join("")}</div>` : `<div class="empty">কোনো বার্তা নেই।</div>`;
+      view().innerHTML = all.length ? `<div class="msg-list">${all.map(m => `<div class="msg ${m.status === "New" ? "new" : ""}"><div class="msg-head"><b>${esc(m.name)}</b><span class="muted">${esc(m.contact)}</span><span class="muted small">${fmtDate(m.createdAt, { dateStyle: "medium", timeStyle: "short" })}</span></div>${m.subject ? `<h4>${esc(m.subject)}</h4>` : ""}<p class="pre">${esc(m.message)}</p><div class="btn-row">${m.status === "New" ? `<button class="btn btn-sm btn-ghost" data-read="${esc(m.id)}">${icon("check")}পড়া হয়েছে</button>` : `<span class="badge ok">পঠিত</span>`}<button class="btn btn-sm btn-ghost" data-del="${esc(m.id)}">${icon("trash")}মুছুন</button></div></div>`).join("")}</div>` : `<div class="table-empty">${emptyState("mail", "কোনো বার্তা নেই", "ওয়েবসাইটের যোগাযোগ ফরম থেকে বার্তা এলে এখানে দেখা যাবে", "in-card")}</div>`;
     };
     draw();
     view().addEventListener("click", async e => {

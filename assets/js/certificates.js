@@ -3,7 +3,7 @@
 // one record in the private "certificates" collection. When it is handed over, the
 // receiver's details are stored on the same record. Admins can search by student name and
 // passing year to see at once whether a certificate is still here or who took it.
-import { $, $$, esc, bnNum, fmtDate, toast, modal, icon, downloadFile, toCSV, parseCSV, LOGO_SVG } from "./common.js";
+import { $, $$, esc, bnNum, fmtDate, toast, modal, icon, emptyState, downloadFile, toCSV, parseCSV, LOGO_SVG } from "./common.js";
 import * as store from "./store.js";
 import { tr } from "./i18n.js";
 
@@ -105,7 +105,7 @@ export async function certificatesView(root, { S, USER }) {
     const empty = !all.length ? `রেজিস্টারে এখনো কোনো সনদ নেই। "নতুন সনদ" বা "CSV আমদানি" দিয়ে যোগ করুন।`
       : tab === "recent" && !searching ? `এখনো কোনো সনদ বিতরণ করা হয়নি। "প্রতিষ্ঠানে আছে" ট্যাব থেকে সনদ বিতরণ করুন।` : "এই অনুসন্ধানে কোনো সনদ নেই।";
     $("#cTbl", root).innerHTML = list.length ? `<table class="table cert-table"><thead><tr><th class="sl">ক্রম</th><th>নাম</th><th>পরীক্ষা</th><th>রেজি. নম্বর</th><th>রোল</th><th>পাসের সাল</th><th>জিপিএ / গ্রেড</th><th>সনদের ধরন</th><th>গ্রহীতার নাম</th><th>বিতরণের তারিখ</th><th>অবস্থা</th><th class="act"></th></tr></thead><tbody>${list.map(row).join("")}</tbody></table>`
-      : `<div class="empty">${empty}</div>`;
+      : emptyState("award", all.length ? "কোনো সনদ পাওয়া যায়নি" : "রেজিস্টার খালি", empty, "in-card");
     answer(base);
   };
   const reload = async () => { all = await store.list("certificates"); draw(); };
