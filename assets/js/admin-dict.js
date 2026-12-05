@@ -655,5 +655,17 @@ export const ADMIN_DICT = {
   "সর্বশেষ যোগ করা": "Recently added",
   "শিরোনাম (ক–হ / A–Z)": "Title (A–Z)",
   "ধরন অনুযায়ী": "By category",
-  "{} সাল": "{}"
+  "{} সাল": "{}",
+  "এই শিক্ষার্থীর মোট সনদ": "Total certificates of this student",
+  "একই শিক্ষার্থীর আরেকটি সনদ": "Another certificate for the same student",
+  "— একাধিক বাছাই করা যাবে, প্রতিটি আলাদা এন্ট্রি হবে": "— you can tick several; each becomes a separate entry",
+  "(আগে যোগ করা)": "(already added)",
+  "শিক্ষার্থীর তথ্য আগের এন্ট্রি থেকে নেওয়া হয়েছে — প্রয়োজনে পরিবর্তন করুন": "Student details copied from the earlier entry — change them if needed",
+  "এই শিক্ষার্থীর সব সনদ": "All certificates of this student",
+  "এই শিক্ষার্থীর অন্যান্য সনদ": "Other certificates of this student",
+  "এই শিক্ষার্থীর আর কোনো সনদ রেজিস্টারে নেই।": "No other certificates of this student in the register.",
+  "এই শিক্ষার্থীর আরেকটি সনদ যোগ করুন": "Add another certificate for this student",
+  "আরেকটি সনদ যোগ করুন": "Add another certificate",
+  "আগে যোগ করা সনদ": "Certificates already added",
+  "কমপক্ষে একটি সনদের ধরন বাছাই করুন": "Select at least one certificate type"
 };
