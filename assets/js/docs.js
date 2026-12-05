@@ -10,6 +10,8 @@ export const DOC_CATS = ["প্রতিষ্ঠান ও স্বীকৃ�
 const LIMIT = 500 * 1024;
 const TYPES = ["application/pdf", "image/jpeg", "image/png"];
 const kb = n => bnNum(Math.max(1, Math.round(n / 1024))) + " KB";
+const yearOf = d => /^\d{4}/.test(d.docDate || "") ? d.docDate.slice(0, 4) : "";
+const SORTS = [["year-desc", "বছর — নতুন থেকে পুরনো"], ["year-asc", "বছর — পুরনো থেকে নতুন"], ["added-desc", "সর্বশেষ যোগ করা"], ["title-asc", "শিরোনাম (ক–হ / A–Z)"], ["cat", "ধরন অনুযায়ী"]];
 const isPdf = f => /pdf$/i.test(f.type || "") || /\.pdf$/i.test(f.name || "");
 
 export async function importantDocsView(root, { USER }) {
@@ -18,17 +20,44 @@ export async function importantDocsView(root, { USER }) {
     <div class="private-note">${icon("lock")}<div><b>গোপন সংরক্ষণ</b><br><span>প্রতিষ্ঠানের গুরুত্বপূর্ণ কাগজপত্র (স্বীকৃতি, এমপিও, জমির দলিল, রেজুলেশন ইত্যাদি) PDF বা JPEG আকারে রাখুন — প্রতিটি ফাইল ৫০০ KB-এর মধ্যে। শুধু লগইন করা অ্যাডমিন দেখতে পারবেন, ওয়েবসাইটে প্রকাশিত হবে না।</span></div></div>
     <div class="toolbar">
       <div class="search grow">${icon("search")}<input type="search" id="dq" placeholder="শিরোনাম, স্মারক নম্বর বা মন্তব্য…"></div>
-      <select id="dCat"><option value="">সকল ধরন</option>${DOC_CATS.map(c => `<option>${esc(c)}</option>`).join("")}</select>
+      <select id="dCat" aria-label="ধরন"><option value="">সকল ধরন</option>${DOC_CATS.map(c => `<option>${esc(c)}</option>`).join("")}</select>
+      <select id="dYear" aria-label="বছর"></select>
+      <label class="sort-by"><span>সাজান:</span><select id="dSort" aria-label="সাজান">${SORTS.map(([v, t]) => `<option value="${v}">${t}</option>`).join("")}</select></label>
       <span class="spacer"></span>
       <button class="btn btn-primary" id="dAdd">${icon("plus")}নতুন কাগজ যোগ করুন</button>
     </div>
     <p class="muted small" id="dCount"></p>
     <div id="dList"></div>`;
 
+  const fillYears = () => {
+    const sel = $("#dYear", root), cur = sel.value;
+    const years = [...new Set(all.map(yearOf).filter(Boolean))].sort((a, b) => b - a);
+    sel.innerHTML = `<option value="">সকল বছর</option>${years.map(y => `<option value="${y}">${bnNum(y)}</option>`).join("")}${all.some(d => !yearOf(d)) ? `<option value="none">তারিখ ছাড়া</option>` : ""}`;
+    sel.value = [...sel.options].some(o => o.value === cur) ? cur : "";
+  };
+  const byDate = (a, b) => String(a.docDate || "").localeCompare(String(b.docDate || "")) || (a.createdAt || 0) - (b.createdAt || 0);
   const filtered = () => {
-    const q = $("#dq", root).value.trim().toLowerCase(), cat = $("#dCat", root).value;
-    return all.filter(d => (!cat || d.category === cat) && (!q || [d.title, d.refNo, d.note, d.category, ...(d.files || []).map(f => f.name)].join(" ").toLowerCase().includes(q)))
-      .sort((a, b) => String(b.docDate || "").localeCompare(String(a.docDate || "")) || (b.createdAt || 0) - (a.createdAt || 0));
+    const q = $("#dq", root).value.trim().toLowerCase(), cat = $("#dCat", root).value, yr = $("#dYear", root).value, sort = $("#dSort", root).value;
+    const list = all.filter(d => (!cat || d.category === cat) && (!yr || (yr === "none" ? !yearOf(d) : yearOf(d) === yr))
+      && (!q || [d.title, d.refNo, d.note, d.category, ...(d.files || []).map(f => f.name)].join(" ").toLowerCase().includes(q)));
+    const undated = (a, b) => (!yearOf(a)) - (!yearOf(b));  // documents without a date go last
+    const cmp = {
+      "year-desc": (a, b) => undated(a, b) || byDate(b, a),
+      "year-asc": (a, b) => undated(a, b) || byDate(a, b),
+      "added-desc": (a, b) => (b.createdAt || 0) - (a.createdAt || 0),
+      "title-asc": (a, b) => String(a.title || "").localeCompare(String(b.title || ""), "bn"),
+      "cat": (a, b) => DOC_CATS.indexOf(a.category) - DOC_CATS.indexOf(b.category) || byDate(b, a)
+    }[sort];
+    return list.sort(cmp);
+  };
+  // group headings: by year for the year sorts, by category for "cat"
+  const groups = list => {
+    const sort = $("#dSort", root).value;
+    const key = sort.startsWith("year") ? d => yearOf(d) ? bnNum(yearOf(d)) + " সাল" : "তারিখ ছাড়া" : sort === "cat" ? d => d.category || "অন্যান্য" : null;
+    if (!key) return `<div class="doc-grid">${list.map(card).join("")}</div>`;
+    const out = [];
+    for (const d of list) { const k = key(d); if (!out.length || out.at(-1)[0] !== k) out.push([k, []]); out.at(-1)[1].push(d); }
+    return out.map(([k, ds]) => `<section class="doc-group"><h3 class="doc-group-h"><span>${esc(k)}</span><small>(${bnNum(ds.length)})</small></h3><div class="doc-grid">${ds.map(card).join("")}</div></section>`).join("");
   };
   const card = d => {
     const files = d.files || [], size = files.reduce((n, f) => n + (f.size || 0), 0);
@@ -48,12 +77,16 @@ export async function importantDocsView(root, { USER }) {
   const draw = () => {
     const f = filtered();
     $("#dCount", root).textContent = f.length ? `মোট ${bnNum(f.length)}টি কাগজ` : "";
-    $("#dList", root).innerHTML = f.length ? `<div class="doc-grid">${f.map(card).join("")}</div>`
+    $("#dList", root).innerHTML = f.length ? groups(f)
       : `<div class="table-empty">${all.length ? emptyState("search", "কিছু পাওয়া যায়নি", "অন্য কিছু লিখে খুঁজে দেখুন", "in-card") : emptyState("folder", "এখনো কোনো কাগজ রাখা হয়নি", "\"নতুন কাগজ যোগ করুন\" বাটনে ক্লিক করে প্রতিষ্ঠানের গুরুত্বপূর্ণ কাগজপত্র রাখুন", "in-card")}</div>`;
   };
-  const reload = async () => { all = await store.list("importantDocs"); draw(); };
+  const reload = async () => { all = await store.list("importantDocs"); fillYears(); draw(); };
+  try { $("#dSort", root).value = localStorage.getItem("siam_docs_sort") || "year-desc"; } catch {}
+  if (!$("#dSort", root).value) $("#dSort", root).value = "year-desc";
   $("#dq", root).addEventListener("input", draw);
   $("#dCat", root).addEventListener("change", draw);
+  $("#dYear", root).addEventListener("change", draw);
+  $("#dSort", root).addEventListener("change", () => { try { localStorage.setItem("siam_docs_sort", $("#dSort", root).value); } catch {} draw(); });
   $("#dAdd", root).onclick = () => editDoc(null, reload, USER);
   $("#dList", root).addEventListener("click", async e => {
     const b = e.target.closest("button"); if (!b) return;
@@ -69,7 +102,7 @@ export async function importantDocsView(root, { USER }) {
       } catch (err) { toast(err.message, "err"); }
     }
   });
-  draw();
+  fillYears(); draw();
 }
 
 function editDoc(rec, onSaved, USER) {

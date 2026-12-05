@@ -445,3 +445,9 @@ html[lang="en"] .admin-lang { font-family: "Hind Siliguri", sans-serif; }
 .doc-upl .upl { justify-self: start; }
 .doc-upl .doc-chip small { font-size: .75rem; }
 .add-extra { margin-top: 10px; }
+.toolbar .sort-by { flex-direction: row; align-items: center; gap: 8px; font-size: .875rem; font-weight: 600; color: var(--muted); white-space: nowrap; }
+.toolbar .sort-by select { min-width: 0; }
+.doc-group + .doc-group { margin-top: 22px; }
+.doc-group-h { display: flex; align-items: baseline; gap: 10px; margin: 0 0 12px; padding-bottom: 8px; border-bottom: 2px solid var(--brand-tint); font-size: 1.05rem; color: var(--brand-dark); }
+.doc-group-h small { font-size: .8rem; font-weight: 600; color: var(--muted); }
+@media (max-width: 640px) { .toolbar #dCat, .toolbar #dYear { flex: 1 1 140px; min-width: 0; } .toolbar .sort-by { flex: 1 1 100%; } .toolbar .sort-by select { flex: 1; } .toolbar #dAdd { flex: 1 1 100%; justify-content: center; } }
