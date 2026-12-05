@@ -86,7 +86,7 @@ export async function openStaffForm(teacher, S, onSaved, pub = null) {
           <h4 class="extra-docs-h">অতিরিক্ত সংযুক্তি <small class="muted">(সর্বোচ্চ ৫টি — প্রতিটির শিরোনাম লিখে ফাইল দিন)</small></h4>
           <div class="doc-list">${STAFF_EXTRA.map(extraRow).join("")}</div></section>
       </div>
-      <div class="form-actions sticky-actions"><button type="button" class="btn btn-ghost" data-print>${icon("printer")}তথ্য ছক প্রিন্ট (A4)</button><span class="spacer"></span><button type="button" class="btn btn-ghost" data-cancel>বাতিল</button><button class="btn btn-primary" type="submit">${icon("check")}সংরক্ষণ করুন</button></div>
+      <div class="form-actions sticky-actions"><button type="button" class="btn btn-ghost" data-print>${icon("printer")}তথ্য ছক প্রিন্ট (A4)</button><span class="spacer"></span><button type="button" class="btn btn-ghost" data-cancel>বাতিল করুন</button><button class="btn btn-primary" type="submit">${icon("check")}সংরক্ষণ করুন</button></div>
     </form>`, { wide: true });
   const form = $("form", m.el);
   if (combined) pub.bind(form);

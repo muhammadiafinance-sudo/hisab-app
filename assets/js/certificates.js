@@ -5,6 +5,7 @@
 // passing year to see at once whether a certificate is still here or who took it.
 import { $, $$, esc, bnNum, fmtDate, toast, modal, icon, downloadFile, toCSV, parseCSV, LOGO_SVG } from "./common.js";
 import * as store from "./store.js";
+import { tr } from "./i18n.js";
 
 export const CERT_EXAMS = ["দাখিল", "আলিম", "জেডিসি", "ইবতেদায়ী সমাপনী", "অভ্যন্তরীণ পরীক্ষা", "অন্যান্য"];
 export const CERT_TYPES = ["মূল সনদপত্র", "নম্বরপত্র (মার্কশিট)", "প্রশংসাপত্র", "ছাড়পত্র (টিসি)", "রেজিস্ট্রেশন কার্ড", "প্রবেশপত্র", "অন্যান্য"];
@@ -158,7 +159,7 @@ function editCert(c, done, USER) {
       <label>বোর্ড থেকে প্রাপ্তির তারিখ<input type="date" name="receivedDate" value="${v("receivedDate")}"></label>
       <label class="full">মন্তব্য<textarea name="note" rows="2">${v("note")}</textarea></label>
       ${c ? "" : `<label class="check full"><input type="checkbox" name="alsoMarks"> এই শিক্ষার্থীর <b>নম্বরপত্র (মার্কশিট)</b>-ও একসাথে যোগ করুন</label>`}
-      <div class="full form-actions"><button type="button" class="btn btn-ghost" data-cancel>বাতিল</button><button class="btn btn-primary" type="submit">সংরক্ষণ করুন</button></div>
+      <div class="full form-actions"><button type="button" class="btn btn-ghost" data-cancel>বাতিল করুন</button><button class="btn btn-primary" type="submit">সংরক্ষণ করুন</button></div>
     </form>`, { wide: true });
   const f = $("form", m.el);
   $("[data-cancel]", f).onclick = m.close;
@@ -181,7 +182,7 @@ function editCert(c, done, USER) {
 /** Hand a certificate over: record who received it. */
 function giveCert(c, done, S, USER) {
   const m = modal(`<h2 class="modal-title">সনদ বিতরণ — গ্রহীতার তথ্য</h2>
-    <div class="cert-sum">${icon("award")}<div><b>${esc(c.studentName)}</b><span>${esc(c.exam)} ${esc(bnNum(c.passYear))} · ${esc(c.certType)}${c.roll ? " · রোল " + esc(bnNum(c.roll)) : ""}</span></div></div>
+    <div class="cert-sum">${icon("award")}<div><b>${esc(c.studentName)}</b><span>${esc(tr(c.exam))} ${esc(bnNum(c.passYear))} · ${esc(tr(c.certType))}${c.roll ? " · " + tr("রোল") + " " + esc(bnNum(c.roll)) : ""}</span></div></div>
     <form class="form-grid admin-form">
       <label>গ্রহীতা *<select name="receiverRelation" required>${opt(RECEIVER_REL, "শিক্ষার্থী নিজে")}</select></label>
       <label>গ্রহীতার নাম *<input name="receiverName" required value="${esc(c.studentName)}"></label>
@@ -192,7 +193,7 @@ function giveCert(c, done, S, USER) {
       <label>বিতরণকারী<input name="deliveredBy" value="${esc(USER?.name || USER?.email || "")}"></label>
       <label class="full">মন্তব্য<input name="receiverNote" placeholder="যেমন: অভিভাবকের অনুমতিপত্রসহ গ্রহণ করেছেন"></label>
       <label class="check full"><input type="checkbox" name="printNow" checked> সংরক্ষণের পর প্রাপ্তি স্বীকার রসিদ প্রিন্ট করুন</label>
-      <div class="full form-actions"><button type="button" class="btn btn-ghost" data-cancel>বাতিল</button><button class="btn btn-ok" type="submit">${icon("check")}বিতরণ সম্পন্ন করুন</button></div>
+      <div class="full form-actions"><button type="button" class="btn btn-ghost" data-cancel>বাতিল করুন</button><button class="btn btn-ok" type="submit">${icon("check")}বিতরণ সম্পন্ন করুন</button></div>
     </form>`, { wide: true });
   const f = $("form", m.el);
   $("[data-cancel]", f).onclick = m.close;
@@ -270,7 +271,7 @@ function openPrint(html) {
 function printReceipt(c, S) {
   const t = r => `<tr><th style="width:38%">${r[0]}</th><td>${esc(r[1] || "—")}</td></tr>`;
   const copy = who => `<div class="copy"><span class="tag">${who}</span>${PRINT_TOP(S)}<h2>সনদ প্রাপ্তি স্বীকার রসিদ</h2>
-    <table>${[["শিক্ষার্থীর নাম", c.studentName], ["পিতার নাম", c.fatherName], ["পরীক্ষা ও সাল", `${c.exam || ""} ${bnNum(c.passYear || "")}`], ["রোল / রেজিস্ট্রেশন", [c.roll && bnNum(c.roll), c.regNo && bnNum(c.regNo)].filter(Boolean).join(" / ")], ["জিপিএ / গ্রেড", gpaText(c.result)], ["সনদের ধরন", c.certType],
+    <table>${[["শিক্ষার্থীর নাম", c.studentName], ["পিতার নাম", c.fatherName], ["পরীক্ষা ও সাল", `${tr(c.exam || "")} ${bnNum(c.passYear || "")}`], ["রোল / রেজিস্ট্রেশন", [c.roll && bnNum(c.roll), c.regNo && bnNum(c.regNo)].filter(Boolean).join(" / ")], ["জিপিএ / গ্রেড", gpaText(c.result)], ["সনদের ধরন", c.certType],
       ["গ্রহীতার নাম", c.receiverName], ["শিক্ষার্থীর সাথে সম্পর্ক", c.receiverRelation], ["মোবাইল", c.receiverPhone], ["NID", c.receiverNid], ["ঠিকানা", c.receiverAddress], ["বিতরণের তারিখ", c.deliveredAt ? fmtDate(c.deliveredAt) : ""], ["বিতরণকারী", c.deliveredBy]].map(t).join("")}</table>
     <p style="font-size:10pt;margin-top:4mm">আমি উপরোক্ত সনদটি বুঝে পেলাম।</p>
     <div class="sign"><span>গ্রহীতার স্বাক্ষর ও তারিখ</span><span>বিতরণকারীর স্বাক্ষর</span><span>অধ্যক্ষের স্বাক্ষর ও সীল</span></div></div>`;
@@ -280,5 +281,5 @@ function printRegister(list, S) {
   if (!list.length) return toast("তালিকায় কোনো সনদ নেই", "err");
   openPrint(PRINT_HEAD("সনদ বিতরণ রেজিস্টার", S).replace("@media print{", "@page{size:A4 landscape;margin:8mm}td,th{font-size:9pt}@media print{") + PRINT_TOP(S) + `<h2>সনদ বিতরণ রেজিস্টার</h2>
     <table><thead><tr><th>ক্রম</th><th>শিক্ষার্থী / পিতা</th><th>পরীক্ষা, সাল</th><th>রোল / রেজি.</th><th>জিপিএ</th><th>সনদের ধরন</th><th>অবস্থা</th><th>গ্রহীতা (সম্পর্ক)</th><th>মোবাইল / NID</th><th>তারিখ</th><th>গ্রহীতার স্বাক্ষর</th></tr></thead><tbody>
-    ${list.map((c, i) => `<tr><td>${bnNum(i + 1)}</td><td>${esc(c.studentName)}<br><small>${esc(c.fatherName || "")}</small></td><td>${esc(c.exam || "")} ${esc(bnNum(c.passYear || ""))}</td><td>${esc(bnNum(c.roll || ""))}<br><small>${esc(bnNum(c.regNo || ""))}</small></td><td>${esc(gpaText(c.result))}</td><td>${esc(c.certType || "")}</td><td>${isOut(c) ? "বিতরণ হয়েছে" : "প্রতিষ্ঠানে আছে"}</td><td>${esc(c.receiverName || "")}${c.receiverRelation ? ` (${esc(c.receiverRelation)})` : ""}</td><td>${esc(c.receiverPhone || "")}<br><small>${esc(c.receiverNid || "")}</small></td><td>${c.deliveredAt ? fmtDate(c.deliveredAt) : ""}</td><td style="min-width:28mm"></td></tr>`).join("")}</tbody></table>`);
+    ${list.map((c, i) => `<tr><td>${bnNum(i + 1)}</td><td>${esc(c.studentName)}<br><small>${esc(c.fatherName || "")}</small></td><td>${esc(tr(c.exam || ""))} ${esc(bnNum(c.passYear || ""))}</td><td>${esc(bnNum(c.roll || ""))}<br><small>${esc(bnNum(c.regNo || ""))}</small></td><td>${esc(gpaText(c.result))}</td><td>${esc(c.certType || "")}</td><td>${isOut(c) ? "বিতরণ হয়েছে" : "প্রতিষ্ঠানে আছে"}</td><td>${esc(c.receiverName || "")}${c.receiverRelation ? ` (${esc(c.receiverRelation)})` : ""}</td><td>${esc(c.receiverPhone || "")}<br><small>${esc(c.receiverNid || "")}</small></td><td>${c.deliveredAt ? fmtDate(c.deliveredAt) : ""}</td><td style="min-width:28mm"></td></tr>`).join("")}</tbody></table>`);
 }

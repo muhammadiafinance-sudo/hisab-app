@@ -11,13 +11,14 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Hind+Siliguri:wght@400;500;600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="assets/css/style.css?v=571897a4">
-<link rel="stylesheet" href="assets/css/admin.css?v=9760e3d8">
+<link rel="stylesheet" href="assets/css/admin.css?v=c0d66021">
 </head>
 <body class="admin-body">
 
 <!-- Login -->
 <section id="loginView" class="login-wrap" hidden>
   <div class="login-card">
+    <button type="button" class="btn btn-sm btn-ghost admin-lang login-lang" data-admin-lang data-no-tr>English</button>
     <div class="login-logo"><img src="assets/img/logo.svg" alt=""></div>
     <h1>অ্যাডমিন পোর্টাল</h1>
     <p class="muted">সিংচাপইড় ইসলামিয়া আলিম মাদ্রাসা</p>
@@ -61,7 +62,7 @@
     <header class="admin-top">
       <button class="menu-btn" id="sideToggle" aria-label="মেনু"><span></span><span></span><span></span></button>
       <h1 id="viewTitle">ড্যাশবোর্ড</h1>
-      <div class="top-right"><span class="user" id="userEmail"></span><button class="btn btn-sm btn-ghost" id="logoutBtn">লগআউট</button></div>
+      <div class="top-right"><button type="button" class="btn btn-sm btn-ghost admin-lang" data-admin-lang data-no-tr>English</button><span class="user" id="userEmail"></span><button class="btn btn-sm btn-ghost" id="logoutBtn">লগআউট</button></div>
     </header>
     <div class="admin-content" id="view"></div>
   </div>
