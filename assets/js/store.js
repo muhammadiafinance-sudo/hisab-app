@@ -229,12 +229,12 @@ export const FILE_MAX = 500 * 1024;   // PDF / Word / other attachments must be 
 const kb = n => Math.ceil(n / 1024) + " KB";
 const dataUrlBytes = u => Math.floor((u.length - u.indexOf(",") - 1) * 3 / 4);
 /** Shrink a photo until the JPEG is under IMG_MAX: lower the quality first, then the size. */
-export async function compressImage(file, max = 1280) {
+export async function compressImage(file, max = 1280, limit = IMG_MAX) {
   let data = "";
   for (let dim = max; dim >= 160; dim = Math.round(dim * 0.8)) {
     for (const q of [0.82, 0.72, 0.62, 0.52]) {
       data = await imageToDataUrl(file, dim, q);
-      if (dataUrlBytes(data) <= IMG_MAX) return data;
+      if (dataUrlBytes(data) <= limit) return data;
     }
   }
   return data;
@@ -254,13 +254,15 @@ function dataUrlToBlob(u) {
 /** Upload a confidential document (admin only). Returns a reference, not a public link:
  *  own server → "private:<name>" (served only to admins), Firebase → "fbprivate:<path>".
  *  Open it with openPrivate(ref). */
-export async function uploadPrivate(file) {
+export async function uploadPrivate(file, { imgLimit = IMG_MAX } = {}) {
   await ready;
   const isImg = /^image\/(jpeg|png|webp)$/.test(file.type);
   if (!isImg) checkFileSize(file);
+  // A JPEG that is already small enough is kept as it is (sharper scans).
+  const keep = file.type === "image/jpeg" && file.size <= imgLimit;
   if (MODE === "api") {
     const fd = new FormData();
-    if (isImg) fd.append("file", dataUrlToBlob(await compressImage(file, 1600)), jpgName(file));
+    if (isImg && !keep) fd.append("file", dataUrlToBlob(await compressImage(file, imgLimit > IMG_MAX ? 2200 : 1600, imgLimit)), jpgName(file));
     else fd.append("file", file);
     fd.append("private", "1");
     const r = await fetch(API_URL + "?a=upload", { method: "POST", body: fd, credentials: "same-origin", headers: csrf ? { "X-CSRF-Token": csrf } : {} });
@@ -270,7 +272,7 @@ export async function uploadPrivate(file) {
   }
   if (MODE === "firebase") {
     // Scans (image/PDF) go to an admin-only Firestore record: no Cloud Storage needed.
-    if (ADM_DOC_TYPES.includes(file.type)) return fsDocUpload(`STAFF_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 8)}`, file);
+    if (ADM_DOC_TYPES.includes(file.type)) return fsDocUpload(`STAFF_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 8)}`, file, imgLimit);
     const { st, S } = await fb();
     const path = `private/staff/${Date.now()}_${file.name.replace(/[^\w.\-]+/g, "_")}`;
     try { await withTimeout(st.uploadBytes(st.ref(S, path), file, { contentType: file.type })); } catch (e) { throw storageError(e); }
@@ -315,15 +317,18 @@ export async function uploadAdmissionDoc(admId, kind, file) {
   throw noBackend();
 }
 /** Firebase: keep a document as an admin-only Firestore record (no Cloud Storage needed). */
-async function fsDocUpload(id, file) {
+async function fsDocUpload(id, file, imgLimit = IMG_MAX) {
   const isPdf = file.type === "application/pdf";
   {
     let data;
+    const readRaw = () => new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(r.result); r.onerror = rej; r.readAsDataURL(file); });
     if (isPdf) {
       checkFileSize(file);
-      data = await new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(r.result); r.onerror = rej; r.readAsDataURL(file); });
+      data = await readRaw();
+    } else if (file.type === "image/jpeg" && file.size <= imgLimit) {
+      data = await readRaw();  // already small enough: keep the original scan
     } else {
-      data = await compressImage(file, 1600);
+      data = await compressImage(file, imgLimit > IMG_MAX ? 2200 : 1600, imgLimit);
     }
     const { fs, D } = await fb();
     await fs.setDoc(fs.doc(D, "admissionFiles", id), { data, name: file.name.slice(0, 150), type: isPdf ? "application/pdf" : "image/jpeg", createdAt: Date.now() });
@@ -545,7 +550,7 @@ export const users = {
 };
 
 // ---------------------------------------------------------------- Backup
-export const COLLECTIONS = ["notices", "events", "results", "admissions", "students", "teachers", "gallery", "downloads", "routines", "messages", "settings", "staffRecords", "admissionStatus", "admissionFiles", "publicFiles", "certificates"];
+export const COLLECTIONS = ["notices", "events", "results", "admissions", "students", "teachers", "gallery", "downloads", "routines", "messages", "settings", "staffRecords", "admissionStatus", "admissionFiles", "publicFiles", "certificates", "importantDocs"];
 export async function exportAll() {
   await ready;
   const out = { exportedAt: new Date().toISOString(), mode: MODE };

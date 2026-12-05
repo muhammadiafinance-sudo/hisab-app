@@ -422,3 +422,26 @@ html[lang="en"] .admin-lang { font-family: "Hind Siliguri", sans-serif; }
   .admin-body .cert-table tbody td.act { grid-column: 1 / -1; width: auto; margin-top: 6px; }
   .admin-body .cert-table .row-btns { justify-content: flex-start; }
 }
+
+/* গুরুত্বপূর্ণ কাগজপত্র */
+.doc-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 340px), 1fr)); gap: 16px; }
+.doc-card { display: flex; flex-direction: column; gap: 12px; min-width: 0; padding: 18px; background: #fff; border: 1px solid var(--line); border-radius: 16px; box-shadow: var(--shadow); }
+.dc-top { display: flex; gap: 12px; align-items: flex-start; }
+.dc-ic { display: grid; place-items: center; flex: none; width: 46px; height: 46px; border-radius: 12px; background: var(--brand-tint); color: var(--brand); }
+.dc-t { min-width: 0; }
+.dc-t h3 { margin: 0 0 6px; font-size: 1.02rem; line-height: 1.4; color: var(--brand-dark); overflow-wrap: anywhere; }
+.dc-t .chip { font-size: .78rem; }
+.dc-meta { display: flex; flex-wrap: wrap; gap: 6px 18px; margin: 0; font-size: .875rem; }
+.dc-meta dt { font-size: .75rem; color: var(--muted); }
+.dc-meta dd { margin: 0; font-weight: 600; color: var(--text-2); overflow-wrap: anywhere; }
+.dc-note { margin: 0; font-size: .875rem; color: var(--text-2); line-height: 1.6; }
+.dc-files { display: flex; flex-wrap: wrap; gap: 6px; }
+.dc-files .doc-chip { padding: 4px 10px; color: var(--brand); cursor: pointer; font: inherit; font-size: .82rem; max-width: 100%; }
+.dc-files .doc-chip span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dc-files .doc-chip:hover { background: #fff; }
+.dc-act { display: flex; gap: 8px; margin-top: auto; padding-top: 12px; border-top: 1px solid var(--line); }
+.admin-body .btn.danger-txt:hover { color: var(--err); border-color: #fecdca; background: var(--err-bg); }
+.doc-upl { display: grid; gap: 8px; padding: 14px; border: 1px dashed var(--line-2); border-radius: var(--r-lg); background: var(--subtle); }
+.doc-upl .upl { justify-self: start; }
+.doc-upl .doc-chip small { font-size: .75rem; }
+.add-extra { margin-top: 10px; }

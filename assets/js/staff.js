@@ -26,9 +26,16 @@ export const STAFF_DOCS = [
   ["appointment", "নিয়োগ পত্র + যোগদান পত্র"], ["dg", "ডিজি চিঠি"], ["certificates", "সকল সনদ ও নম্বর পত্র"],
   ["release", "অব্যাহতি পত্র + রেজুলেশন"], ["circular", "বিজ্ঞপ্তি"]
 ];
-/** Five extra attachment slots; the admin types each one's title (e.g. "অভিজ্ঞতা সনদ"). */
-export const STAFF_EXTRA = [1, 2, 3, 4, 5].map(i => ["extra" + i, "অতিরিক্ত সংযুক্তি " + "০১২৩৪৫৬৭৮৯"[i]]);
-const ALL_DOCS = [...STAFF_DOCS, ...STAFF_EXTRA];
+/** Extra attachment slots; the admin types each one's title (e.g. "অভিজ্ঞতা সনদ").
+ *  Five are shown at first and "আরও সংযুক্তি যোগ করুন" adds as many more as needed
+ *  (keys extra1, extra2, … — older records keep working unchanged). */
+const extraSlot = i => ["extra" + i, "অতিরিক্ত সংযুক্তি " + bnNum(i)];
+export const STAFF_EXTRA = [1, 2, 3, 4, 5].map(extraSlot);
+/** All extra slots a record uses (at least `min`). */
+export function staffExtras(rec, min = 0) {
+  const used = Object.keys({ ...(rec?.docs || {}), ...(rec?.docLabels || {}) }).map(k => /^extra(\d+)$/.exec(k)?.[1]).filter(Boolean).map(Number);
+  return Array.from({ length: Math.max(min, ...used, 0) }, (_, i) => extraSlot(i + 1));
+}
 /** Label of an extra slot: the title the admin typed, else the default name. */
 const docLabel = (rec, k, label) => (rec?.docLabels?.[k] || "").trim() || label;
 const toLatin = s => String(s || "").replace(/[০-৯]/g, d => "০১২৩৪৫৬৭৮৯".indexOf(d)).trim();
@@ -52,6 +59,7 @@ export async function openStaffForm(teacher, S, onSaved, pub = null) {
   const existing = teacher ? await store.get("staffRecords", teacher.id) : null;
   const rec = existing || { nameBn: teacher?.name || "", designation: teacher?.designation || "", mobile: teacher?.phone || "", email: teacher?.email || "", joinHere: teacher?.joinDate || "", edu: {}, docs: {} };
   const docs = JSON.parse(JSON.stringify(rec.docs || {}));
+  const extras = staffExtras(rec, 5);
   const removed = [];  // files to delete from storage once the record is saved
   const combined = !!pub;
   // In the combined form the Bangla name and designation come from the public part.
@@ -83,8 +91,9 @@ export async function openStaffForm(teacher, S, onSaved, pub = null) {
           <tr><th><input name="edu_other_label" value="${esc(rec.edu?.other?.label || "")}" placeholder="অন্যান্য (যেমন: দাওরায়ে হাদিস)"></th><td><input name="edu_other_degree" value="${esc(rec.edu?.other?.degree || "")}"></td><td><input name="edu_other_result" value="${esc(rec.edu?.other?.result || "")}"></td></tr></tbody></table></div></section>
         <section class="panel"><h3>৩. সংযুক্তি (সকল ডকুমেন্টের স্ক্যান কপি)</h3><p class="muted small">PDF বা ছবি দিন। একাধিক পাতা থাকলে একাধিক ফাইল যোগ করা যাবে।</p>
           <div class="doc-list">${STAFF_DOCS.map(docRow).join("")}</div>
-          <h4 class="extra-docs-h">অতিরিক্ত সংযুক্তি <small class="muted">(সর্বোচ্চ ৫টি — প্রতিটির শিরোনাম লিখে ফাইল দিন)</small></h4>
-          <div class="doc-list">${STAFF_EXTRA.map(extraRow).join("")}</div></section>
+          <h4 class="extra-docs-h">অতিরিক্ত সংযুক্তি <small class="muted">(প্রতিটির শিরোনাম লিখে ফাইল দিন — যত খুশি যোগ করা যাবে)</small></h4>
+          <div class="doc-list" data-extras>${extras.map(extraRow).join("")}</div>
+          <button type="button" class="btn btn-sm btn-ghost add-extra" data-add-extra>${icon("plus")}আরও সংযুক্তি যোগ করুন</button></section>
       </div>
       <div class="form-actions sticky-actions"><button type="button" class="btn btn-ghost" data-print>${icon("printer")}তথ্য ছক প্রিন্ট (A4)</button><span class="spacer"></span><button type="button" class="btn btn-ghost" data-cancel>বাতিল করুন</button><button class="btn btn-primary" type="submit">${icon("check")}সংরক্ষণ করুন</button></div>
     </form>`, { wide: true });
@@ -103,7 +112,12 @@ export async function openStaffForm(teacher, S, onSaved, pub = null) {
     box.innerHTML = list.map((d, i) => `<span class="doc-chip">${isPhoto ? `<img data-src="${esc(d.ref)}" alt="">` : icon("file", "sm")}<button type="button" class="linkish" data-open="${key}:${i}">${esc(d.name || "ফাইল " + bnNum(i + 1))}</button><button type="button" class="icon-btn danger" data-rm="${key}:${i}" title="সরান">${icon("x")}</button></span>`).join("");
     for (const img of $$("img[data-src]", box)) img.src = await store.privateImageSrc(img.dataset.src);
   };
-  ALL_DOCS.forEach(([k]) => drawDocs(k));
+  [...STAFF_DOCS, ...extras].forEach(([k]) => drawDocs(k));
+  $("[data-add-extra]", form).onclick = () => {
+    const slot = extraSlot(extras.length + 1); extras.push(slot);
+    $("[data-extras]", form).insertAdjacentHTML("beforeend", extraRow(slot)); drawDocs(slot[0]);
+    form.elements["doclabel_" + slot[0]].focus();
+  };
 
   form.addEventListener("change", async e => {
     const inp = e.target; if (!inp.matches("[data-private-file]")) return;
@@ -139,7 +153,7 @@ export async function openStaffForm(teacher, S, onSaved, pub = null) {
     d.edu = Object.fromEntries(STAFF_EDU.map(([k]) => [k, { degree: form.elements[`edu_${k}_degree`].value.trim(), result: form.elements[`edu_${k}_result`].value.trim() }]));
     d.edu.other = { label: form.elements.edu_other_label.value.trim(), degree: form.elements.edu_other_degree.value.trim(), result: form.elements.edu_other_result.value.trim() };
     d.docs = docs;
-    d.docLabels = Object.fromEntries(STAFF_EXTRA.map(([k]) => [k, form.elements["doclabel_" + k].value.trim()]).filter(([, v]) => v));
+    d.docLabels = Object.fromEntries(extras.map(([k]) => [k, form.elements["doclabel_" + k].value.trim()]).filter(([, v]) => v));
     return d;
   };
   const currentTeacher = () => combined ? { ...(teacher || {}), name: form.elements.name.value.trim(), designation: form.elements.designation.value.trim() } : teacher;
@@ -181,7 +195,7 @@ export async function printStaffForms(items, S) {
   const page = ({ teacher, rec = {} }, i) => {
     const rows = STAFF_FIELDS.map(([k, label, type]) => `<tr><th>${label}</th><td>${esc(type === "date" ? d(rec[k]) : rec[k] || "")}</td></tr>`).join("");
     const e = rec.edu || {}, cell = k => `${esc(e[k]?.degree || "")}`, res = k => `${esc(e[k]?.result || "")}`;
-    const docs = [...STAFF_DOCS, ...STAFF_EXTRA.filter(([k]) => (rec?.docs?.[k] || []).length)].map(([k, label]) => { label = docLabel(rec, k, label); const n = (rec.docs?.[k] || []).length; return `<li><span class="box ${n ? "on" : ""}">${n ? '<svg viewBox="0 0 24 24" width="3mm" height="3mm"><path d="M5 12l5 5L20 7" fill="none" stroke="#fff" stroke-width="3.5"/></svg>' : ""}</span>${esc(label)}${n > 1 ? ` <small>(${bnNum(n)}টি ফাইল)</small>` : ""}</li>`; }).join("");
+    const docs = [...STAFF_DOCS, ...staffExtras(rec).filter(([k]) => (rec?.docs?.[k] || []).length)].map(([k, label]) => { label = docLabel(rec, k, label); const n = (rec.docs?.[k] || []).length; return `<li><span class="box ${n ? "on" : ""}">${n ? '<svg viewBox="0 0 24 24" width="3mm" height="3mm"><path d="M5 12l5 5L20 7" fill="none" stroke="#fff" stroke-width="3.5"/></svg>' : ""}</span>${esc(label)}${n > 1 ? ` <small>(${bnNum(n)}টি ফাইল)</small>` : ""}</li>`; }).join("");
     return `<section class="page"><div class="sheet">
       <header><div class="logo">${LOGO_SVG}</div><div class="org"><h1>${esc(S.nameBn)}</h1><p>${esc(S.nameEn)}</p>${S.address || S.eiin ? `<p class="addr">${esc(S.address || "")}${S.address && S.eiin ? " · " : ""}${S.eiin ? "EIIN: " + esc(S.eiin) : ""}</p>` : ""}</div>
         <div class="photo">${photos[i] ? `<img src="${esc(photos[i])}" alt="">` : "ছবি"}</div></header>
@@ -246,7 +260,7 @@ export function exportStaffCSV(teachers, records) {
     ...STAFF_EDU.flatMap(([k, label]) => [[label + " — ডিগ্রি", x => x.r.edu?.[k]?.degree || ""], [label + " — ফলাফল", x => x.r.edu?.[k]?.result || ""]]),
     ["অন্যান্য ডিগ্রি", x => [x.r.edu?.other?.label, x.r.edu?.other?.degree, x.r.edu?.other?.result].filter(Boolean).join(" — ")],
     ...STAFF_DOCS.map(([k, label]) => [label, x => (x.r.docs?.[k] || []).length ? "সংযুক্ত" : ""]),
-    ...STAFF_EXTRA.map(([k, label]) => [label, x => (x.r.docs?.[k] || []).length ? docLabel(x.r, k, "সংযুক্ত") : ""])];
+    ...staffExtras({ docs: Object.assign({}, ...rows.map(x => x.r.docs || {})) }, 5).map(([k, label]) => [label, x => (x.r.docs?.[k] || []).length ? docLabel(x.r, k, "সংযুক্ত") : ""])];
   const numbered = rows.map((x, i) => ({ ...x, i: i + 1 }));
   downloadFile(`staff-information-${new Date().toISOString().slice(0, 10)}.csv`, toCSV(numbered, cols.map(([h, f]) => [h, x => f(x, x.i)])), "text/csv");
 }

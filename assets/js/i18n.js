@@ -71,7 +71,9 @@ function walk(node) {
     if (nv !== v) node.nodeValue = nv;
     return;
   }
-  if (node.nodeType !== 1 || SKIP.has(node.tagName) || node.hasAttribute("data-no-tr")) return;
+  if (node.nodeType !== 1 || node.hasAttribute("data-no-tr")) return;
+  if (node.tagName === "TEXTAREA") { const v = node.getAttribute("placeholder"); if (v) node.setAttribute("placeholder", tr(v)); return; }
+  if (SKIP.has(node.tagName)) return;
   for (const a of ATTRS) if (node.hasAttribute(a)) { const v = node.getAttribute(a), nv = tr(v); if (nv !== v) node.setAttribute(a, nv); }
   if (node.tagName === "INPUT" && (node.type === "submit" || node.type === "button") && node.value) node.value = tr(node.value);
   for (const c of node.childNodes) walk(c);
