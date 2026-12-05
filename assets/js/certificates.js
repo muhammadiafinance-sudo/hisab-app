@@ -21,6 +21,14 @@ const gpaText = r => { if (!r) return ""; const g = gradeOf(r); return g ? `${bn
 const dash = '<span class="muted">—</span>';
 /** Newest hand-over first. */
 const byDelivery = (a, b) => String(b.deliveredAt || "").localeCompare(String(a.deliveredAt || "")) || (b.updatedAt || 0) - (a.updatedAt || 0);
+/** One person can hold several certificates (registration card, mark sheet, certificate…).
+ *  Entries added together or from "আরেকটি সনদ যোগ করুন" share a personId; older entries are
+ *  matched by the same name + father's name, or the same name + registration number. */
+const personKey = c => c.personId || c.id;
+const samePerson = (a, b) => a.id !== b.id && (personKey(a) === personKey(b)
+  || (norm(a.studentName) && norm(a.studentName) === norm(b.studentName)
+    && ((norm(a.fatherName) && norm(a.fatherName) === norm(b.fatherName)) || (toLatin(a.regNo) && toLatin(a.regNo) === toLatin(b.regNo)))));
+const PERSON_FIELDS = ["studentName", "studentNameEn", "fatherName", "motherName", "exam", "passYear", "roll", "regNo", "group", "result"];
 const opt = (list, v) => list.map(o => `<option ${o === v ? "selected" : ""}>${esc(o)}</option>`).join("");
 
 export async function certificatesView(root, { S, USER }) {
@@ -81,7 +89,7 @@ export async function certificatesView(root, { S, USER }) {
 
   const row = (c, i) => `<tr class="${isOut(c) ? "is-out" : ""}">
     <td class="sl" data-l="ক্রম">${bnNum(i + 1)}</td>
-    <td class="c-name" data-l="নাম"><button class="linkish stu-name" data-view="${esc(c.id)}">${esc(c.studentName)}</button>${c.fatherName ? `<small class="muted">পিতা: ${esc(c.fatherName)}</small>` : ""}</td>
+    <td class="c-name" data-l="নাম"><button class="linkish stu-name" data-view="${esc(c.id)}">${esc(c.studentName)}</button>${(n => n > 1 ? `<span class="cert-more" title="এই শিক্ষার্থীর মোট সনদ">${icon("award", "sm")}${bnNum(n)}</span>` : "")(personCount(c))}${c.fatherName ? `<small class="muted">পিতা: ${esc(c.fatherName)}</small>` : ""}</td>
     <td data-l="পরীক্ষা">${esc(c.exam || "")}${c.group ? ` <small class="muted">(${esc(c.group)})</small>` : ""}</td>
     <td class="num" data-l="রেজি. নম্বর">${c.regNo ? esc(bnNum(c.regNo)) : dash}</td>
     <td class="num" data-l="রোল">${c.roll ? esc(bnNum(c.roll)) : dash}</td>
@@ -94,7 +102,12 @@ export async function certificatesView(root, { S, USER }) {
     <td class="act"><div class="row-btns">${isOut(c) ? `<button class="btn btn-sm btn-ghost" data-receipt="${esc(c.id)}">${icon("printer", "sm")}রসিদ</button>` : `<button class="btn btn-sm btn-ok" data-give="${esc(c.id)}">${icon("check", "sm")}বিতরণ করুন</button>`}
       <button class="icon-btn" data-edit="${esc(c.id)}" title="সম্পাদনা">${icon("edit")}</button><button class="icon-btn danger" data-del="${esc(c.id)}" title="মুছুন">${icon("trash")}</button></div></td></tr>`;
 
+  // how many certificates each person holds (same rules as samePerson, via lookup tables)
+  let idx = null;
+  const keysOf = c => { const n = norm(c.studentName); return ["p:" + personKey(c), n && norm(c.fatherName) && "f:" + n + "|" + norm(c.fatherName), n && toLatin(c.regNo) && "r:" + n + "|" + toLatin(c.regNo)].filter(Boolean); };
+  const personCount = c => { const ids = new Set(); for (const k of keysOf(c)) for (const id of idx.get(k) || []) ids.add(id); return ids.size; };
   const draw = () => {
+    idx = new Map(); for (const c of all) for (const k of keysOf(c)) { if (!idx.has(k)) idx.set(k, []); idx.get(k).push(c.id); }
     const base = matched(), list = filtered(), here = all.filter(c => !isOut(c)).length;
     $("#cYears", root).innerHTML = years().map(y => `<option value="${esc(y)}">`).join("");
     $("#cStats", root).innerHTML = `<span class="badge">মোট ${bnNum(all.length)}টি</span><span class="badge ok">প্রতিষ্ঠানে আছে ${bnNum(here)}</span><span class="badge no">বিতরণ হয়েছে ${bnNum(all.length - here)}</span>`;
@@ -121,7 +134,8 @@ export async function certificatesView(root, { S, USER }) {
   $("#cTabs", root).addEventListener("click", e => { const b = e.target.closest("[data-tab]"); if (b) { tab = b.dataset.tab; auto = false; draw(); } });
   draw(); setTimeout(() => $("#cName", root).focus({ preventScroll: true }), 50);
 
-  $("#cAdd", root).onclick = () => editCert(null, reload, USER);
+  const ctx = { all: () => all, done: reload, S, USER };
+  $("#cAdd", root).onclick = () => editCert(null, ctx);
   $("#cImp", root).onclick = () => importCerts(reload);
   $("#cExp", root).onclick = () => downloadFile(`certificates-${Date.now()}.csv`, toCSV(filtered(), [...CSV_COLS.map(k => [k, c => c[k]]), ["grade", c => gradeOf(c.result)],
     ["status", c => isOut(c) ? "বিতরণ হয়েছে" : "প্রতিষ্ঠানে আছে"], ["receiverName", c => c.receiverName], ["receiverRelation", c => c.receiverRelation], ["receiverPhone", c => c.receiverPhone], ["receiverNid", c => c.receiverNid], ["deliveredAt", c => c.deliveredAt], ["deliveredBy", c => c.deliveredBy]]), "text/csv");
@@ -129,18 +143,30 @@ export async function certificatesView(root, { S, USER }) {
   $("#cTbl", root).addEventListener("click", async e => {
     const b = e.target.closest("[data-view],[data-give],[data-receipt],[data-edit],[data-del]"); if (!b) return;
     const c = all.find(x => x.id === (b.dataset.view || b.dataset.give || b.dataset.receipt || b.dataset.edit || b.dataset.del)); if (!c) return;
-    if (b.dataset.view) viewCert(c, reload, S, USER);
-    else if (b.dataset.give) giveCert(c, reload, S, USER);
+    if (b.dataset.view) viewCert(c, ctx);
+    else if (b.dataset.give) giveCert(c, ctx);
     else if (b.dataset.receipt) printReceipt(c, S);
-    else if (b.dataset.edit) editCert(c, reload, USER);
+    else if (b.dataset.edit) editCert(c, ctx);
     else if (b.dataset.del && confirm(`${c.studentName} — ${c.certType} রেজিস্টার থেকে মুছে ফেলবেন?`)) { await store.remove("certificates", c.id); toast("মুছে ফেলা হয়েছে"); reload(); }
   });
 }
 
-/** Add / edit a certificate in the register. */
-function editCert(c, done, USER) {
-  const v = k => esc(c?.[k] ?? "");
-  const m = modal(`<h2 class="modal-title">${c ? "সনদ — সম্পাদনা" : "নতুন সনদ রেজিস্টারে যোগ"}</h2>
+/** Add / edit a certificate in the register.
+ *  New entry: several certificate types can be ticked at once (one record each).
+ *  `from`: start a new entry for the same person, with their details filled in. */
+function editCert(c, ctx, from = null) {
+  const { USER, done } = ctx;
+  const src = c || from;
+  const v = k => esc(src?.[k] ?? "");
+  const others = c ? ctx.all().filter(x => samePerson(c, x)) : from ? [from, ...ctx.all().filter(x => samePerson(from, x))] : [];
+  const held = new Set(others.filter(x => !from || (x.exam === from.exam && String(x.passYear) === String(from.passYear))).map(x => x.certType));
+  const firstFree = CERT_TYPES.find(t => !held.has(t)) || CERT_TYPES[0];
+  const sibs = list => list.length ? `<ul class="cert-sibs">${list.map(x => `<li><span class="cs-t"><b>${esc(x.certType || "")}</b><small class="muted">${esc(x.exam || "")} ${esc(bnNum(x.passYear || ""))}${x.serialNo ? " · " + esc(x.serialNo) : ""}</small></span>${isOut(x) ? `<span class="badge no">বিতরণ হয়েছে</span>` : `<span class="badge ok">প্রতিষ্ঠানে আছে</span>`}${c ? `<button type="button" class="btn btn-sm btn-ghost" data-sib="${esc(x.id)}">${icon("edit", "sm")}খুলুন</button>` : ""}</li>`).join("")}</ul>` : "";
+  const typeField = c ? `<label>সনদের ধরন *<select name="certType" required>${opt(CERT_TYPES, c.certType)}</select></label>`
+    : `<div class="full cert-types" role="group" aria-label="সনদের ধরন"><span class="ct-h">সনদের ধরন * <small class="muted">— একাধিক বাছাই করা যাবে, প্রতিটি আলাদা এন্ট্রি হবে</small></span><div class="ct-list">
+        ${CERT_TYPES.map(t => `<label class="check"><input type="checkbox" name="certTypes" value="${esc(t)}" ${t === (from ? firstFree : "মূল সনদপত্র") ? "checked" : ""}><span>${esc(t)}${held.has(t) ? ` <small class="muted">(আগে যোগ করা)</small>` : ""}</span></label>`).join("")}</div></div>`;
+  const m = modal(`<h2 class="modal-title">${c ? "সনদ — সম্পাদনা" : from ? "একই শিক্ষার্থীর আরেকটি সনদ" : "নতুন সনদ রেজিস্টারে যোগ"}</h2>
+    ${from ? `<div class="cert-sum">${icon("user")}<div><b>${esc(from.studentName)}</b>${from.fatherName ? `<span>পিতা: ${esc(from.fatherName)}</span>` : ""}<span>শিক্ষার্থীর তথ্য আগের এন্ট্রি থেকে নেওয়া হয়েছে — প্রয়োজনে পরিবর্তন করুন</span></div></div>` : ""}
     <form class="form-grid admin-form">
       <h3 class="full form-sec">${icon("user")}শিক্ষার্থী</h3>
       <label>শিক্ষার্থীর নাম *<input name="studentName" required value="${v("studentName")}"></label>
@@ -148,39 +174,66 @@ function editCert(c, done, USER) {
       <label>পিতার নাম<input name="fatherName" value="${v("fatherName")}"></label>
       <label>মাতার নাম<input name="motherName" value="${v("motherName")}"></label>
       <h3 class="full form-sec">${icon("award")}পরীক্ষা ও সনদ</h3>
-      <label>পরীক্ষা *<select name="exam" required>${opt(CERT_EXAMS, c?.exam || "দাখিল")}</select></label>
+      <label>পরীক্ষা *<select name="exam" required>${opt(CERT_EXAMS, src?.exam || "দাখিল")}</select></label>
       <label>পাসের সাল *<input name="passYear" required inputmode="numeric" maxlength="4" pattern="[0-9০-৯]{4}" value="${v("passYear")}" placeholder="যেমন: 2024"></label>
       <label>রোল নম্বর<input name="roll" inputmode="numeric" value="${v("roll")}"></label>
       <label>রেজিস্ট্রেশন নম্বর<input name="regNo" inputmode="numeric" value="${v("regNo")}"></label>
       <label>বিভাগ<input name="group" value="${v("group")}" list="certGroups" placeholder="যেমন: সাধারণ / বিজ্ঞান"><datalist id="certGroups"><option value="সাধারণ"><option value="বিজ্ঞান"><option value="মুজাব্বিদ"><option value="হিফজুল কুরআন"></datalist></label>
       <label>জিপিএ / গ্রেড<input name="result" value="${v("result")}" placeholder="যেমন: 4.83"></label>
-      <label>সনদের ধরন *<select name="certType" required>${opt(CERT_TYPES, c?.certType || "মূল সনদপত্র")}</select></label>
-      <label>ক্রমিক / ফাইল নম্বর<input name="serialNo" value="${v("serialNo")}" placeholder="কোথায় রাখা আছে"></label>
-      <label>বোর্ড থেকে প্রাপ্তির তারিখ<input type="date" name="receivedDate" value="${v("receivedDate")}"></label>
-      <label class="full">মন্তব্য<textarea name="note" rows="2">${v("note")}</textarea></label>
-      ${c ? "" : `<label class="check full"><input type="checkbox" name="alsoMarks"> এই শিক্ষার্থীর <b>নম্বরপত্র (মার্কশিট)</b>-ও একসাথে যোগ করুন</label>`}
+      ${typeField}
+      <label>ক্রমিক / ফাইল নম্বর<input name="serialNo" value="${c ? v("serialNo") : ""}" placeholder="কোথায় রাখা আছে"></label>
+      <label>বোর্ড থেকে প্রাপ্তির তারিখ<input type="date" name="receivedDate" value="${c ? v("receivedDate") : ""}"></label>
+      <label class="full">মন্তব্য<textarea name="note" rows="2">${c ? v("note") : ""}</textarea></label>
+      ${c ? `<section class="full cert-person">
+        <h3 class="form-sec">${icon("award")}এই শিক্ষার্থীর সব সনদ <small class="muted">(${bnNum(others.length + 1)})</small></h3>
+        ${sibs(others) || `<p class="muted small">এই শিক্ষার্থীর আর কোনো সনদ রেজিস্টারে নেই।</p>`}
+        <button type="button" class="btn btn-sm btn-ghost add-extra" data-another>${icon("plus")}এই শিক্ষার্থীর আরেকটি সনদ যোগ করুন</button>
+      </section>` : from && others.length ? `<section class="full cert-person"><h3 class="form-sec">${icon("award")}আগে যোগ করা সনদ</h3>${sibs(others)}</section>` : ""}
       <div class="full form-actions"><button type="button" class="btn btn-ghost" data-cancel>বাতিল করুন</button><button class="btn btn-primary" type="submit">সংরক্ষণ করুন</button></div>
     </form>`, { wide: true });
   const f = $("form", m.el);
   $("[data-cancel]", f).onclick = m.close;
+  const read = () => {
+    const d = Object.fromEntries([...PERSON_FIELDS, "serialNo", "receivedDate", "note"].map(k => [k, String(f.elements[k].value).trim()]));
+    ["passYear", "roll", "regNo", "result"].forEach(k => d[k] = toLatin(d[k]));
+    return d;
+  };
+  // open another certificate of the same person
+  f.addEventListener("click", e => {
+    const s = e.target.closest("[data-sib]"); if (!s) return;
+    const x = ctx.all().find(y => y.id === s.dataset.sib); if (x) { m.close(); editCert(x, ctx); }
+  });
+  // "add another" — keeps unsaved changes to this certificate first
+  $("[data-another]", f)?.addEventListener("click", async () => {
+    const d = read(), changed = Object.keys(d).some(k => String(c[k] ?? "") !== d[k]);
+    if (changed) {
+      if (!f.reportValidity()) return;
+      try { await store.update("certificates", c.id, { ...d, certType: f.elements.certType.value, updatedAt: Date.now() }); } catch (err) { return toast("সংরক্ষণ ব্যর্থ: " + err.message, "err"); }
+    }
+    m.close();
+    editCert(null, ctx, { ...c, ...d, certType: f.elements.certType.value });
+    if (changed) done();
+  });
   f.addEventListener("submit", async e => {
     e.preventDefault(); if (!f.reportValidity()) return;
-    const d = Object.fromEntries(["studentName", "studentNameEn", "fatherName", "motherName", "exam", "passYear", "roll", "regNo", "group", "result", "certType", "serialNo", "receivedDate", "note"].map(k => [k, String(f.elements[k].value).trim()]));
-    ["passYear", "roll", "regNo", "result"].forEach(k => d[k] = toLatin(d[k]));
+    const d = read();
+    const types = c ? [f.elements.certType.value] : $$("[name=certTypes]:checked", f).map(i => i.value);
+    if (!types.length) { toast("কমপক্ষে একটি সনদের ধরন বাছাই করুন", "err"); $("[name=certTypes]", f).focus(); return; }
     const b = f.querySelector("[type=submit]"); b.disabled = true;
     try {
-      if (c) await store.update("certificates", c.id, { ...d, updatedAt: Date.now() });
+      if (c) await store.update("certificates", c.id, { ...d, certType: types[0], updatedAt: Date.now() });
       else {
-        await store.add("certificates", { ...d, status: "available", createdAt: Date.now(), createdBy: USER?.email || "" });
-        if (f.elements.alsoMarks?.checked && d.certType !== "নম্বরপত্র (মার্কশিট)") await store.add("certificates", { ...d, certType: "নম্বরপত্র (মার্কশিট)", status: "available", createdAt: Date.now(), createdBy: USER?.email || "" });
+        const personId = from ? personKey(from) : "P" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+        if (from && !from.personId) await store.update("certificates", from.id, { personId });
+        for (const t of types) await store.add("certificates", { ...d, certType: t, personId, status: "available", createdAt: Date.now(), createdBy: USER?.email || "" });
       }
-      toast("সংরক্ষিত হয়েছে"); m.close(); done();
+      toast(types.length > 1 ? `${bnNum(types.length)}টি সনদ যুক্ত হয়েছে` : "সংরক্ষিত হয়েছে"); m.close(); done();
     } catch (err) { toast("সংরক্ষণ ব্যর্থ: " + err.message, "err"); b.disabled = false; }
   });
 }
 
 /** Hand a certificate over: record who received it. */
-function giveCert(c, done, S, USER) {
+function giveCert(c, { done, S, USER }) {
   const m = modal(`<h2 class="modal-title">সনদ বিতরণ — গ্রহীতার তথ্য</h2>
     <div class="cert-sum">${icon("award")}<div><b>${esc(c.studentName)}</b><span>${esc(tr(c.exam))} ${esc(bnNum(c.passYear))} · ${esc(tr(c.certType))}${c.roll ? " · " + tr("রোল") + " " + esc(bnNum(c.roll)) : ""}</span></div></div>
     <form class="form-grid admin-form">
@@ -214,7 +267,8 @@ function giveCert(c, done, S, USER) {
 }
 
 /** Full details of one certificate, with undo for a wrong hand-over entry. */
-function viewCert(c, done, S, USER) {
+function viewCert(c, ctx) {
+  const { done, S } = ctx, others = ctx.all().filter(x => samePerson(c, x));
   const kv = rows => `<table class="table kv">${rows.filter(r => r[1]).map(([k, v]) => `<tr><th>${k}</th><td>${esc(v)}</td></tr>`).join("")}</table>`;
   const m = modal(`<h2 class="modal-title">${esc(c.studentName)}</h2>
     <p>${isOut(c) ? `<span class="badge no">বিতরণ হয়েছে</span>` : `<span class="badge ok">প্রতিষ্ঠানে আছে</span>`}</p>
@@ -222,9 +276,13 @@ function viewCert(c, done, S, USER) {
       <section><h4>সনদের তথ্য</h4>${kv([["সনদের ধরন", c.certType], ["পরীক্ষা", c.exam], ["পাসের সাল", bnNum(c.passYear)], ["রোল", c.roll], ["রেজিস্ট্রেশন", c.regNo], ["বিভাগ", c.group], ["জিপিএ / গ্রেড", gpaText(c.result)], ["পিতার নাম", c.fatherName], ["মাতার নাম", c.motherName], ["ক্রমিক / ফাইল", c.serialNo], ["বোর্ড থেকে প্রাপ্তি", c.receivedDate ? fmtDate(c.receivedDate) : ""], ["মন্তব্য", c.note]])}</section>
       ${isOut(c) ? `<section><h4>গ্রহীতার তথ্য</h4>${kv([["গ্রহীতা", c.receiverRelation], ["নাম", c.receiverName], ["মোবাইল", c.receiverPhone], ["NID", c.receiverNid], ["ঠিকানা", c.receiverAddress], ["বিতরণের তারিখ", c.deliveredAt ? fmtDate(c.deliveredAt) : ""], ["বিতরণকারী", c.deliveredBy], ["মন্তব্য", c.receiverNote]])}</section>` : ""}
     </div>
-    <div class="form-actions">${isOut(c) ? `<button class="btn btn-ghost" data-undo>বিতরণ বাতিল করুন</button><span class="spacer"></span><button class="btn btn-primary" data-receipt>${icon("printer")}রসিদ প্রিন্ট</button>` : `<span class="spacer"></span><button class="btn btn-ok" data-give>${icon("check")}বিতরণ করুন</button>`}</div>`, { wide: true });
+    ${others.length ? `<section class="cert-person"><h4>এই শিক্ষার্থীর অন্যান্য সনদ <small class="muted">(${bnNum(others.length)})</small></h4><ul class="cert-sibs">${others.map(x => `<li><span class="cs-t"><b>${esc(x.certType || "")}</b><small class="muted">${esc(x.exam || "")} ${esc(bnNum(x.passYear || ""))}</small></span>${isOut(x) ? `<span class="badge no">বিতরণ হয়েছে</span>` : `<span class="badge ok">প্রতিষ্ঠানে আছে</span>`}<button type="button" class="btn btn-sm btn-ghost" data-sib="${esc(x.id)}">খুলুন</button></li>`).join("")}</ul></section>` : ""}
+    <div class="form-actions"><button class="btn btn-ghost" data-edit>${icon("edit")}সম্পাদনা</button><button class="btn btn-ghost" data-another>${icon("plus")}আরেকটি সনদ যোগ করুন</button>${isOut(c) ? `<button class="btn btn-ghost" data-undo>বিতরণ বাতিল করুন</button><span class="spacer"></span><button class="btn btn-primary" data-receipt>${icon("printer")}রসিদ প্রিন্ট</button>` : `<span class="spacer"></span><button class="btn btn-ok" data-give>${icon("check")}বিতরণ করুন</button>`}</div>`, { wide: true });
   $("[data-receipt]", m.el)?.addEventListener("click", () => printReceipt(c, S));
-  $("[data-give]", m.el)?.addEventListener("click", () => { m.close(); giveCert(c, done, S, USER); });
+  $("[data-give]", m.el)?.addEventListener("click", () => { m.close(); giveCert(c, ctx); });
+  $("[data-edit]", m.el).addEventListener("click", () => { m.close(); editCert(c, ctx); });
+  $("[data-another]", m.el).addEventListener("click", () => { m.close(); editCert(null, ctx, c); });
+  m.el.addEventListener("click", e => { const s = e.target.closest("[data-sib]"); const x = s && ctx.all().find(y => y.id === s.dataset.sib); if (x) { m.close(); viewCert(x, ctx); } });
   $("[data-undo]", m.el)?.addEventListener("click", async () => {
     if (!confirm("ভুল করে বিতরণ লেখা হয়েছিল? সনদটি আবার \"প্রতিষ্ঠানে আছে\" হিসেবে দেখানো হবে।")) return;
     await store.update("certificates", c.id, { status: "available", receiverName: "", receiverRelation: "", receiverPhone: "", receiverNid: "", receiverAddress: "", deliveredAt: "", deliveredBy: "", receiverNote: "", updatedAt: Date.now() });

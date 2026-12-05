@@ -62,13 +62,16 @@ export function trHTML(html) {
 /** Pick the English or Bangla variant. */
 export const L = (bn, en) => (LANG === "en" ? en : bn);
 
+/** An <option> without a value attribute submits its text — pin the original (Bangla)
+ *  text as its value before translating, so forms keep saving the same data in English mode. */
+function keepOptionValue(el) { if (el?.tagName === "OPTION" && !el.hasAttribute("value")) el.setAttribute("value", el.value); }
 const SKIP = new Set(["SCRIPT", "STYLE", "TEXTAREA", "CODE", "NOSCRIPT"]);
 const ATTRS = ["placeholder", "title", "aria-label", "alt", "data-bn-label", "data-l"];
 function walk(node) {
   if (node.nodeType === 3) {
     if (node.parentElement?.closest("[data-no-tr]")) return;
     const v = node.nodeValue, nv = tr(v);
-    if (nv !== v) node.nodeValue = nv;
+    if (nv !== v) { keepOptionValue(node.parentElement); node.nodeValue = nv; }
     return;
   }
   if (node.nodeType !== 1 || node.hasAttribute("data-no-tr")) return;
@@ -87,7 +90,7 @@ export function translatePage() {
   new MutationObserver(ms => {
     for (const m of ms) {
       if (m.type === "childList") m.addedNodes.forEach(walk);
-      else if (m.type === "characterData") { if (m.target.parentElement?.closest("[data-no-tr]")) continue; const v = m.target.nodeValue, nv = tr(v); if (nv !== v) m.target.nodeValue = nv; }
+      else if (m.type === "characterData") { if (m.target.parentElement?.closest("[data-no-tr]")) continue; const v = m.target.nodeValue, nv = tr(v); if (nv !== v) { keepOptionValue(m.target.parentElement); m.target.nodeValue = nv; } }
     }
   }).observe(document.body, { childList: true, subtree: true, characterData: true });
 }
