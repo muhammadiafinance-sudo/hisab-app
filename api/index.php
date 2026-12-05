@@ -10,7 +10,7 @@
 declare(strict_types=1);
 
 const API_VERSION = '1.0';
-const COLLECTIONS = ['notices', 'events', 'results', 'admissions', 'students', 'teachers', 'gallery', 'downloads', 'routines', 'messages', 'settings', 'staffRecords', 'admissionStatus', 'admissionFiles', 'publicFiles', 'certificates'];
+const COLLECTIONS = ['notices', 'events', 'results', 'admissions', 'students', 'teachers', 'gallery', 'downloads', 'routines', 'messages', 'settings', 'staffRecords', 'admissionStatus', 'admissionFiles', 'publicFiles', 'certificates', 'importantDocs'];
 const PRIVATE_DIR = __DIR__ . '/data/private';
 function valid_private_name(string $n): bool { return (bool) preg_match('/^\d{8}_[a-f0-9]{16}\.[a-z0-9]{2,5}$/', $n); }
 const PUBLISHABLE = ['notices', 'events', 'teachers', 'gallery', 'downloads', 'routines'];

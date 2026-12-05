@@ -130,11 +130,11 @@ export function toast(msg, type = "ok") {
   t.className = "toast " + type; t.textContent = msg; box.append(t);
   setTimeout(() => t.classList.add("hide"), 3200); setTimeout(() => t.remove(), 3800);
 }
-export function modal(html, { wide = false } = {}) {
+export function modal(html, { wide = false, onClose = null } = {}) {
   const m = document.createElement("div");
   m.className = "modal-bg";
   m.innerHTML = `<div class="modal ${wide ? "wide" : ""}" role="dialog" aria-modal="true"><button class="modal-x" aria-label="বন্ধ করুন">${icon("x")}</button><div class="modal-body">${html}</div></div>`;
-  const close = () => { m.remove(); document.removeEventListener("keydown", onKey); };
+  const close = () => { if (!m.isConnected) return; m.remove(); document.removeEventListener("keydown", onKey); onClose?.(); };
   const onKey = e => e.key === "Escape" && close();
   m.addEventListener("click", e => { if (e.target === m || e.target.closest(".modal-x")) close(); });
   document.addEventListener("keydown", onKey);

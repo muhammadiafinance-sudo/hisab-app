@@ -3,6 +3,7 @@ import { $, $$, esc, safeUrl, bnNum, fmtDate, CLASSES, GROUPS, EXAMS, NOTICE_CAT
 import * as store from "./store.js";
 import { screenSheet, printSheets } from "./marksheet.js";
 import { certificatesView } from "./certificates.js";
+import { importantDocsView } from "./docs.js";
 import { openStaffForm, printStaffForms, exportStaffCSV, staffProgress, STAFF_DOCS, STAFF_EXTRA } from "./staff.js";
 
 let STAFF = {}; // teacherId → private staff record (admin only)
@@ -132,6 +133,7 @@ const SECTIONS = [
   ["students", "cap", "শিক্ষার্থী"],
   ["stipend", "wallet", "উপবৃত্তি"],
   ["certificates", "award", "সনদ বিতরণ"],
+  ["documents", "folder", "গুরুত্বপূর্ণ কাগজপত্র"],
   ["teachers", "users", "শিক্ষক ও কমিটি"],
   ["events", "calendar", "অনুষ্ঠান / ক্যালেন্ডার"],
   ["routines", "clock", "রুটিন"],
@@ -526,7 +528,7 @@ function crudView(key) {
         await store.remove(key, b.dataset.del);
         if (key === "teachers" && STAFF[b.dataset.del]) {  // also remove the private record and its scanned files
           const rec = STAFF[b.dataset.del];
-          for (const [k] of [...STAFF_DOCS, ...STAFF_EXTRA]) for (const d of rec.docs?.[k] || []) await store.removePrivate(d.ref);
+          for (const list of Object.values(rec.docs || {})) for (const d of list || []) await store.removePrivate(d.ref);
           await store.remove("staffRecords", b.dataset.del); await loadStaff();
         }
         toast("মুছে ফেলা হয়েছে"); reload();
@@ -723,6 +725,7 @@ function printIdCards(list) {
 // ===================================================================== Views
 const VIEWS = {
   certificates: () => certificatesView(view(), { S, USER }),
+  documents: () => importantDocsView(view(), { USER }),
   async dashboard() {
     const cols = ["students", "admissions", "notices", "results", "teachers", "messages"];
     const data = Object.fromEntries(await Promise.all(cols.map(async c => [c, await store.list(c)])));
