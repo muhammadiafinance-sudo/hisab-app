@@ -11,7 +11,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Hind+Siliguri:wght@400;500;600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="assets/css/style.css?v=571897a4">
-<link rel="stylesheet" href="assets/css/admin.css?v=c0d66021">
+<link rel="stylesheet" href="assets/css/admin.css?v=abd46181">
 </head>
 <body class="admin-body">
 
@@ -55,19 +55,36 @@
 <!-- App -->
 <div id="appView" class="admin-app" hidden>
   <aside class="sidebar" id="sidebar">
-    <a class="side-brand" href="index.html" target="_blank" rel="noopener"><img src="assets/img/logo.svg" alt=""><span>অ্যাডমিন পোর্টাল<small>ওয়েবসাইট দেখুন <i data-icon="external" class="sm"></i></small></span></a>
-    <nav id="sideNav"></nav>
+    <a class="side-brand" href="index.html" target="_blank" rel="noopener" title="ওয়েবসাইট দেখুন">
+      <span class="sb-logo"><img src="assets/img/logo.svg" alt=""></span>
+      <span class="sb-name"><b id="sbName">সিংচাপইড় ইসলামিয়া আলিম মাদ্রাসা</b><small>অ্যাডমিন প্যানেল</small></span>
+    </a>
+    <nav id="sideNav" aria-label="অ্যাডমিন মেনু"></nav>
+    <a class="side-site" href="index.html" target="_blank" rel="noopener"><i data-icon="external"></i><span>ওয়েবসাইট দেখুন</span></a>
   </aside>
+  <div class="side-shade" id="sideShade" hidden></div>
   <div class="admin-main">
     <header class="admin-top">
-      <button class="menu-btn" id="sideToggle" aria-label="মেনু"><span></span><span></span><span></span></button>
+      <button class="menu-btn" id="sideToggle" type="button" aria-label="মেনু" aria-controls="sidebar"><span></span><span></span><span></span></button>
       <h1 id="viewTitle">ড্যাশবোর্ড</h1>
-      <div class="top-right"><button type="button" class="btn btn-sm btn-ghost admin-lang" data-admin-lang data-no-tr>English</button><span class="user" id="userEmail"></span><button class="btn btn-sm btn-ghost" id="logoutBtn">লগআউট</button></div>
+      <div class="top-right">
+        <button type="button" class="btn btn-sm btn-ghost admin-lang" data-admin-lang data-no-tr>English</button>
+        <div class="user-menu">
+          <button type="button" class="user-chip" id="userBtn" aria-haspopup="true" aria-expanded="false"><span class="uc-av"><i data-icon="user"></i></span><span class="user" id="userEmail"></span><i data-icon="chevronDown" class="uc-caret"></i></button>
+          <div class="user-pop" id="userPop" hidden>
+            <div class="up-head"><small>লগইন করা আছেন</small><b id="userPopName"></b></div>
+            <a href="#settings" data-goto="pwForm"><i data-icon="lock"></i>পাসওয়ার্ড পরিবর্তন</a>
+            <a href="#settings"><i data-icon="settings"></i>সেটিংস</a>
+            <a href="index.html" target="_blank" rel="noopener"><i data-icon="external"></i>ওয়েবসাইট দেখুন</a>
+          </div>
+        </div>
+        <button class="btn btn-sm btn-ghost logout-btn" id="logoutBtn" type="button"><i data-icon="logout"></i><span>লগআউট</span></button>
+      </div>
     </header>
     <div class="admin-content" id="view"></div>
   </div>
 </div>
 
-<script type="module" src="assets/js/admin.js"></script>
+<script type="module" src="assets/js/admin.js?v=556352d8"></script>
 </body>
 </html>
