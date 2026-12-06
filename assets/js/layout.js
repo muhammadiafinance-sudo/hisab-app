@@ -15,6 +15,30 @@ export const NAV = [
   ["contact.html", "contact", "যোগাযোগ", "Contact"]
 ];
 
+/** Main menu: single links and drop-down groups. [href, page key, Bangla, English] */
+export const MENU = [
+  ["index.html", "home", "প্রথম পাতা", "Home"],
+  { bn: "প্রতিষ্ঠান", en: "Institution", items: [
+    ["about.html", "about", "আমাদের সম্পর্কে", "About us"],
+    ["about.html#committee", "", "পরিচালনা কমিটি", "Managing committee"],
+    ["teachers.html", "teachers", "শিক্ষকমণ্ডলী", "Teachers"],
+    ["gallery.html", "gallery", "গ্যালারি", "Gallery"]] },
+  { bn: "একাডেমিক", en: "Academics", items: [
+    ["academics.html", "academics", "শ্রেণি ও পাঠ্যক্রম", "Classes & curriculum"],
+    ["academics.html#routine", "", "ক্লাস রুটিন", "Class routine"],
+    ["academics.html#calendar", "", "একাডেমিক ক্যালেন্ডার", "Academic calendar"],
+    ["downloads.html", "downloads", "ডাউনলোড", "Downloads"]] },
+  { bn: "ভর্তি", en: "Admission", items: [
+    ["admission.html", "admission", "অনলাইন আবেদন", "Apply online"],
+    ["admission.html#trackForm", "", "আবেদনের অবস্থা", "Application status"]] },
+  ["results.html", "results", "ফলাফল", "Results"],
+  ["notices.html", "notices", "নোটিশ", "Notices"],
+  ["contact.html", "contact", "যোগাযোগ", "Contact"]
+];
+const navLink = ([h, k, bn, en], page) => `<a href="${h}" class="${k && k === page ? "active" : ""}"${k && k === page ? ' aria-current="page"' : ""} data-en="${en}">${bn}</a>`;
+const navHTML = page => MENU.map((m, i) => Array.isArray(m) ? navLink(m, page)
+  : `<div class="nav-dd${m.items.some(x => x[1] && x[1] === page) ? " active" : ""}"><button type="button" class="nav-dd-btn" aria-expanded="false" aria-controls="dd${i}"><span data-en="${m.en}">${m.bn}</span>${icon("chevronDown", "sm")}</button><div class="nav-dd-menu" id="dd${i}">${m.items.map(x => navLink(x, page)).join("")}</div></div>`).join("");
+
 export function headerHTML(S, page) {
   return `
   <div class="topbar"><div class="container topbar-in">
@@ -23,7 +47,7 @@ export function headerHTML(S, page) {
   </div></div>
   <header class="site-header"><div class="container header-in">
     <a class="brand" href="index.html">${LOGO_SVG}<span class="brand-txt"><strong data-s="nameBn">${esc(S.nameBn)}</strong><small data-s="nameEn">${esc(S.nameEn)}</small></span></a>
-    <nav class="main-nav" id="mainNav" aria-label="প্রধান মেনু">${NAV.map(([h, k, bn, en]) => `<a href="${h}" class="${k === page ? "active" : ""}"${k === page ? ' aria-current="page"' : ""} data-en="${en}">${bn}</a>`).join("")}
+    <nav class="main-nav" id="mainNav" aria-label="প্রধান মেনু">${navHTML(page)}
       <div class="nav-extra"><a class="btn btn-gold btn-block" href="admission.html"><span data-en="Apply now">ভর্তি আবেদন</span></a><a class="nav-admin" href="admin.html">${icon("lock", "sm")}<span data-en="Admin Portal">অ্যাডমিন পোর্টাল</span></a></div>
     </nav>
     <div class="header-actions">

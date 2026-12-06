@@ -44,7 +44,14 @@ function renderLayout() {
 
   // Mobile menu: a panel under the header; closes on Escape, on a tap outside or on a link.
   const btn = $("#menuBtn"), nav = $("#mainNav"), root = document.documentElement;
-  const setMenu = o => { nav?.classList.toggle("open", o); root.classList.toggle("menu-open", o); btn?.setAttribute("aria-expanded", o); };
+  // Drop-down groups: open on hover (wide screens) or on a tap / Enter; in the phone menu they fold open.
+  const dds = nav ? $$(".nav-dd", nav) : [];
+  const setDD = (d, o) => { d.classList.toggle("open", o); $(".nav-dd-btn", d).setAttribute("aria-expanded", o); };
+  const closeDD = except => dds.forEach(d => d !== except && d.classList.contains("open") && setDD(d, false));
+  dds.forEach(d => $(".nav-dd-btn", d).addEventListener("click", () => { const o = !d.classList.contains("open"); closeDD(d); setDD(d, o); }));
+  document.addEventListener("click", e => { if (!e.target.closest(".nav-dd, #menuBtn")) closeDD(); });
+  document.addEventListener("keydown", e => { if (e.key === "Escape" && dds.some(d => d.classList.contains("open"))) { const d = dds.find(x => x.classList.contains("open")); closeDD(); $(".nav-dd-btn", d)?.focus(); } });
+  const setMenu = o => { nav?.classList.toggle("open", o); root.classList.toggle("menu-open", o); btn?.setAttribute("aria-expanded", o); closeDD(); if (o) dds.filter(d => d.classList.contains("active")).forEach(d => setDD(d, true)); };
   btn?.addEventListener("click", () => setMenu(!nav.classList.contains("open")));
   document.addEventListener("keydown", e => { if (e.key === "Escape" && nav?.classList.contains("open")) { setMenu(false); btn.focus(); } });
   document.addEventListener("click", e => { if (nav?.classList.contains("open") && !e.target.closest("#mainNav, #menuBtn")) setMenu(false); });
