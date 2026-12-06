@@ -159,7 +159,6 @@ html.nav-collapsed .main-nav { display: none; }
    page switches to the menu button. The logo already leads home, so "Home" is left out here. */
 @media (min-width: 1101px) {
   html:not(.nav-collapsed) .site-header .brand { flex: none; }
-  html:not(.nav-collapsed) .main-nav > a:first-child { display: none; }
 }
 html.nav-collapsed .brand, html.nav-collapsed .brand strong { min-width: 0; }
 .main-nav.open { position: absolute; top: 100%; left: 0; right: 0; display: grid !important; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px 8px; align-content: start;
@@ -971,3 +970,28 @@ input[type=checkbox], input[type=radio] { accent-color: var(--navy); }
 .site-footer h4 { color: var(--gold); font-size: .9rem; letter-spacing: .08em; }
 .socials a { border-radius: 30px; }
 .footer-bottom { background: rgba(0, 0, 0, .18); color: rgba(255, 255, 255, .7); }
+
+/* main menu: drop-down groups */
+.nav-dd { position: relative; }
+.nav-dd-btn { position: relative; display: inline-flex; align-items: center; gap: 4px; padding: 8px 10px; border: 0; background: none; font: inherit; font-size: .98rem; font-weight: 500; line-height: inherit; color: var(--text-2); white-space: nowrap; cursor: pointer; transition: color .15s; }
+.nav-dd-btn .ic { width: 15px; height: 15px; transition: transform .2s var(--ease); }
+.nav-dd-btn::after { content: ""; position: absolute; left: 10px; right: 10px; bottom: 0; height: 3px; background: var(--gold); transform: scaleX(0); transition: transform .2s var(--ease); }
+.nav-dd:hover > .nav-dd-btn, .nav-dd.open > .nav-dd-btn { color: var(--navy); }
+.nav-dd.active > .nav-dd-btn { color: var(--navy); font-weight: 700; }
+.nav-dd.active > .nav-dd-btn::after, .nav-dd:hover > .nav-dd-btn::after { transform: scaleX(1); }
+.nav-dd.open > .nav-dd-btn .ic { transform: rotate(180deg); }
+.nav-dd-menu { display: none; position: absolute; top: 100%; left: 0; z-index: 60; min-width: 240px; padding: 6px 0; background: rgba(30, 30, 30, .97); border-top: 3px solid var(--gold); box-shadow: 0 4px 13px -3px #232323; }
+@media (hover: hover) { .nav-dd:hover > .nav-dd-menu { display: block; } .nav-dd:hover > .nav-dd-btn .ic { transform: rotate(180deg); } }
+.nav-dd.open > .nav-dd-menu { display: block; animation: menuIn .2s var(--ease); }
+.nav-dd-menu a { display: block; padding: 10px 20px; border-left: 3px solid transparent; color: #E8E8E8; font-size: .95rem; white-space: nowrap; transition: color .2s ease-in-out, background-color .2s ease-in-out, border-color .2s; }
+.nav-dd-menu a:hover, .nav-dd-menu a.active { color: var(--gold); background: rgba(255, 255, 255, .05); border-left-color: var(--gold); }
+.nav-dd:last-of-type .nav-dd-menu { left: auto; right: 0; }
+/* inside the phone / tablet menu panel: one column, groups fold open */
+.main-nav.open { grid-template-columns: minmax(0, 1fr); }
+.main-nav.open .nav-dd-btn { display: flex; width: 100%; justify-content: space-between; padding: 12px 14px; color: #E8E8E8; font-size: 1rem; }
+.main-nav.open .nav-dd-btn::after { display: none; }
+.main-nav.open .nav-dd.active > .nav-dd-btn { color: var(--gold); }
+.main-nav.open .nav-dd-menu { position: static; min-width: 0; padding: 2px 0 8px; background: rgba(255, 255, 255, .04); border-top: 0; box-shadow: none; animation: none; }
+.main-nav.open .nav-dd:not(.open) > .nav-dd-menu { display: none; }
+.main-nav.open .nav-dd:not(.open) > .nav-dd-btn .ic { transform: none; }
+.main-nav.open .nav-dd-menu a { padding: 10px 14px 10px 30px; white-space: normal; }
