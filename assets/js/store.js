@@ -552,8 +552,39 @@ export const users = {
   resetPassword: (id, password) => api("resetUserPassword", { id, password })
 };
 
+// ------------------------------------------------- Student portal & fees (own server only)
+const needServer = () => { if (MODE !== "api") throw new Error("শিক্ষার্থী পোর্টাল ও অনলাইন পেমেন্ট শুধু নিজস্ব সার্ভারে (PHP হোস্টিং) চালু হয়।"); };
+export const portalAdmin = {
+  accounts: async () => { await ready; return MODE === "api" ? api("portal_accounts") : []; },
+  reset: async studentRef => { await ready; needServer(); return api("portal_reset", { studentRef }); },
+  disable: async studentRef => { await ready; needServer(); return api("portal_disable", { studentRef }); },
+  payments: async () => { await ready; return MODE === "api" ? api("payments_log") : { rows: [], gateway: "none" }; }
+};
+let ptoken = null;
+async function papi(action, body = {}) {
+  const r = await fetch(API_URL + "?a=" + action, {
+    method: "POST", credentials: "same-origin", cache: "no-store",
+    headers: { "Content-Type": "application/json", ...(ptoken ? { "X-Portal-Token": ptoken } : {}) },
+    body: JSON.stringify(body)
+  });
+  let j;
+  try { j = await r.json(); } catch { throw new Error("সার্ভার থেকে সঠিক উত্তর পাওয়া যায়নি (" + r.status + ")"); }
+  if (!j.ok) { const e = new Error(j.error || "Error"); e.status = r.status; throw e; }
+  return j.data;
+}
+/** Student / guardian side of the portal. */
+export const portal = {
+  available: async () => { await ready; return MODE === "api"; },
+  me: async () => { const d = await papi("portal_me"); ptoken = d.token || null; return d; },
+  login: async (sid, password) => { const d = await papi("portal_login", { sid, password }); ptoken = d.token; return d; },
+  logout: async () => { await papi("portal_logout"); ptoken = null; },
+  changePassword: (current, password) => papi("portal_password", { current, password }),
+  data: () => papi("portal_data"),
+  pay: invoices => papi("portal_pay", { invoices })
+};
+
 // ---------------------------------------------------------------- Backup
-export const COLLECTIONS = ["notices", "events", "results", "admissions", "students", "teachers", "gallery", "downloads", "routines", "messages", "settings", "staffRecords", "admissionStatus", "admissionFiles", "publicFiles", "certificates", "importantDocs"];
+export const COLLECTIONS = ["notices", "events", "results", "admissions", "students", "teachers", "gallery", "downloads", "routines", "messages", "settings", "staffRecords", "admissionStatus", "admissionFiles", "publicFiles", "certificates", "importantDocs", "invoices"];
 export async function exportAll() {
   await ready;
   const out = { exportedAt: new Date().toISOString(), mode: MODE };

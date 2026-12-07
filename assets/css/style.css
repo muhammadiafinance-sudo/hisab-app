@@ -995,3 +995,49 @@ input[type=checkbox], input[type=radio] { accent-color: var(--navy); }
 .main-nav.open .nav-dd:not(.open) > .nav-dd-menu { display: none; }
 .main-nav.open .nav-dd:not(.open) > .nav-dd-btn .ic { transform: none; }
 .main-nav.open .nav-dd-menu a { padding: 10px 14px 10px 30px; white-space: normal; }
+
+/* ---------------------------------------------------------- Student portal */
+#portal { max-width: 1060px; }
+.portal-login, .portal-off { max-width: 440px; margin: 0 auto; padding: 28px; border-top: 4px solid var(--gold); }
+.portal-off { text-align: center; max-width: 560px; }
+.portal-off > .ic { width: 40px; height: 40px; color: var(--sky-dark); }
+.portal-login h2 { display: flex; align-items: center; gap: 10px; font-size: 1.35rem; }
+.portal-login h2 .ic { color: var(--gold-dark); }
+.portal-login .form-grid.one, .portal-grid .form-grid.one { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; }
+.portal-head { display: flex; align-items: center; gap: 18px; padding: 20px; border-left: 4px solid var(--gold); }
+.portal-head h2 { margin: 0; font-size: 1.4rem; }
+.portal-head .muted { margin: 0; }
+.ph-txt { flex: 1; min-width: 0; }
+.ph-tags { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0 0; }
+.portal-av { width: 72px; height: 72px; flex: none; font-size: 1.4rem; }
+.portal-tabs { display: flex; gap: 4px; margin: 18px 0 16px; border-bottom: 2px solid var(--line); overflow-x: auto; scrollbar-width: none; }
+.portal-tabs button { display: inline-flex; align-items: center; gap: 8px; padding: 11px 16px; border: 0; background: none; font: inherit; font-weight: 600; color: var(--text-2); cursor: pointer; white-space: nowrap; border-bottom: 3px solid transparent; margin-bottom: -2px; }
+.portal-tabs button:hover { color: var(--navy); }
+.portal-tabs button[aria-selected="true"] { color: var(--navy); border-bottom-color: var(--gold); }
+.portal-tabs .ic { width: 18px; height: 18px; }
+.portal-body .card { padding: 20px; margin-bottom: 16px; }
+.portal-body h3 { font-size: 1.1rem; }
+.portal-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 16px; }
+.portal-grid #pPass .card { max-width: none; margin: 0 0 16px; padding: 20px; border-top: 0; }
+.portal-grid #pPass h2 { font-size: 1.1rem; }
+.portal-results { display: grid; grid-template-columns: 230px minmax(0, 1fr); gap: 16px; align-items: start; }
+.pr-list { display: grid; gap: 6px; }
+.pr-item { text-align: left; padding: 10px 12px; border: 1px solid var(--line); background: #fff; font: inherit; cursor: pointer; border-left: 3px solid transparent; }
+.pr-item b, .pr-item small { display: block; }
+.pr-item small { color: var(--muted); }
+.pr-item.active { border-left-color: var(--gold); background: var(--gold-tint); }
+.fee-sum { display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; border-left: 4px solid var(--gold); }
+.fee-sum small { display: block; color: var(--muted); }
+.fee-sum b { font-size: 1.8rem; color: var(--navy); }
+.fee-sum p { margin: 0; max-width: 420px; }
+.pay-bar { display: flex; align-items: center; justify-content: flex-end; gap: 16px; flex-wrap: wrap; margin-top: 14px; }
+.pay-bar b { font-size: 1.2rem; color: var(--navy); }
+.portal-body .table td .badge { margin-left: 4px; }
+.portal-body .empty { padding: 18px; }
+@media (max-width: 760px) {
+  .portal-grid, .portal-results { grid-template-columns: minmax(0, 1fr); }
+  .portal-head { flex-wrap: wrap; }
+  .portal-head .btn { width: 100%; }
+  .pr-list { grid-auto-flow: column; grid-auto-columns: max-content; overflow-x: auto; }
+  .pay-bar .btn { width: 100%; }
+}

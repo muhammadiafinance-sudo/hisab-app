@@ -468,3 +468,15 @@ html[lang="en"] .admin-lang { font-family: "Hind Siliguri", sans-serif; }
 .admin-body .table thead th { border-color: rgba(255, 255, 255, .12); }
 .admin-body input[type=search] { border-radius: 30px; }
 .admin-body .modal-title { color: var(--navy); }
+
+/* ---------------------------------------------------------- Fees */
+.fee-stats { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+@media (max-width: 1100px) { .fee-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.fee-table td { vertical-align: top; }
+.fee-table .row-actions { white-space: nowrap; }
+.rate-form input { width: 100%; min-width: 80px; }
+.stu-portal { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; padding: 14px; background: var(--subtle, #f6f7f9); border-left: 3px solid var(--gold, #E8B742); }
+.stu-portal h4 { display: flex; align-items: center; gap: 6px; margin: 0 0 6px; }
+.stu-portal p { margin: 0 0 8px; }
+.pw-show { font-family: var(--mono, monospace); font-size: 1.2rem; letter-spacing: 1px; }
+@media (max-width: 760px) { .stu-portal { grid-template-columns: minmax(0, 1fr); } }

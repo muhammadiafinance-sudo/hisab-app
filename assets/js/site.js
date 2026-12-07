@@ -214,6 +214,8 @@ const pages = {
     if (id) { const x = all.find(n => n.id === id) || await store.get("notices", id).catch(() => null); if (x && x.published) showNotice(x); }
   },
 
+  async portal() { await (await import("./portal.js")).portalPage({ S, noticeItem, showNotice }); },
+
   async results() {
     const f = $("#resultForm");
     f.elements.className.innerHTML = CLASSES.map(c => `<option value="${c.name}">${c.name}</option>`).join("");

@@ -25,4 +25,21 @@ return [
 
     // Session lifetime for admins (hours).
     'session_hours' => 12,
+
+    // Website address, e.g. 'https://www.example.edu.bd/'. Leave empty to detect it
+    // automatically (used for the payment gateway's return links).
+    'site_url' => '',
+
+    // Online fee payment (student portal).
+    //   'none'       — off: students see their dues and pay at the office.
+    //   'sslcommerz' — bKash, Nagad, Rocket, cards… through SSLCommerz. Put the Store ID and
+    //                  Store Password from SSLCommerz below. Keep 'sandbox' => true while
+    //                  testing with a sandbox store; set it to false for the live store.
+    //   'demo'       — TEST ONLY: a fake payment page (no money). Never use on the live site.
+    'payment' => [
+        'gateway'    => 'none',
+        'sandbox'    => true,
+        'store_id'   => '',
+        'store_pass' => '',
+    ],
 ];
