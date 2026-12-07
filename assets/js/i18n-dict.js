@@ -392,4 +392,5 @@ export const DICT = {
   "প্রিমিয়ার ব্যাংক": "Premier Bank", "সাউথইস্ট ব্যাংক": "Southeast Bank", "স্ট্যান্ডার্ড ব্যাংক": "Standard Bank", "এনআরবি ব্যাংক": "NRB Bank", "এনআরবিসি ব্যাংক": "NRBC Bank", "কমিউনিটি ব্যাংক": "Community Bank",
   "পল্লী সঞ্চয় ব্যাংক": "Palli Sanchay Bank", "আনসার-ভিডিপি উন্নয়ন ব্যাংক": "Ansar-VDP Unnayan Bank", "কর্মসংস্থান ব্যাংক": "Karmasangsthan Bank", "প্রবাসী কল্যাণ ব্যাংক": "Probashi Kallyan Bank",
   "শিক্ষার্থী পোর্টাল": "Student Portal", "প্রোফাইল, ফলাফল, ফি পরিশোধ, নোটিশ ও রুটিন": "Profile, results, fee payment, notices and routine", "শিক্ষার্থী লগইন": "Student login",
+  "শিক্ষার্থীর নাম (ইংরেজিতে)": "Student name (in English)", "শিক্ষার্থীর ছবি দিন": "Please add the student's photo",
 };

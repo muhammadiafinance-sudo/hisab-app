@@ -20,7 +20,12 @@ const ADMISSION_FIELDS = ['studentNameBn', 'studentName', 'dob', 'birthReg', 'ge
     'perDivision', 'perDistrict', 'perUpazila', 'perUpazilaOther', 'perPostOffice', 'perPostCode', 'perVillage',
     'stipend', 'stipendBank', 'stipendBankOther', 'stipendAccountNo', 'stipendAccountName', 'stipendOwn', 'stipendRelation'];
 const ADMISSION_FILES = ['birthCertFile', 'fatherNidFile', 'motherNidFile'];
-const ADMISSION_REQUIRED = ['studentNameBn', 'studentName', 'fatherName', 'motherName', 'className', 'guardianPhone', 'address'];
+// Always required; the rest follow Admin → Settings ("admissionRequired"), with these defaults.
+const ADMISSION_REQUIRED = ['studentName', 'className', 'guardianPhone'];
+const ADMISSION_REQ_DEFAULT = ['photo' => false, 'dob' => true, 'birthReg' => true, 'gender' => true, 'blood' => false, 'birthCertDoc' => true,
+    'fatherName' => true, 'fatherNid' => false, 'fatherNidDoc' => false, 'motherName' => true, 'motherNid' => false, 'motherNidDoc' => false, 'guardianJob' => false,
+    'address' => true, 'permanentAddress' => true, 'postCode' => false, 'prevInstitution' => false, 'prevResult' => false];
+const ADMISSION_REQ_FIELD = ['birthCertDoc' => 'birthCertFile', 'fatherNidDoc' => 'fatherNidFile', 'motherNidDoc' => 'motherNidFile', 'postCode' => 'prePostCode'];
 
 $CFG = require __DIR__ . '/config.php';
 require __DIR__ . '/portal.php';
@@ -230,6 +235,7 @@ function public_admission(string $id, array $in): array
     if (doc_get('admissions', $id) !== null) fail('Duplicate', 409);
     $d = [];
     foreach (ADMISSION_FIELDS as $f) $d[$f] = $f === 'photo' ? '' : clean_str($in[$f] ?? '', 600);
+    if ($d['studentNameBn'] === '') $d['studentNameBn'] = $d['studentName'];  // the form asks for one name only
     foreach (ADMISSION_REQUIRED as $f) if ($d[$f] === '') fail('প্রয়োজনীয় তথ্য পূরণ করুন');
     // Document references must be files this visitor uploaded in this session (see admupload).
     start_session();
@@ -240,6 +246,12 @@ function public_admission(string $id, array $in): array
     }
     $photo = is_string($in['photo'] ?? null) ? $in['photo'] : '';
     if ($photo !== '' && preg_match('#^data:image/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$#', $photo) && strlen($photo) <= 200_000) $d['photo'] = $photo;
+    $req = is_array($settings['admissionRequired'] ?? null) ? $settings['admissionRequired'] : [];
+    foreach (ADMISSION_REQ_DEFAULT as $k => $def) {
+        if (!(is_bool($req[$k] ?? null) ? $req[$k] : $def)) continue;
+        $f = ADMISSION_REQ_FIELD[$k] ?? $k;
+        if ($d[$f] === '') fail('প্রয়োজনীয় তথ্য পূরণ করুন');
+    }
     $d += ['status' => 'Pending', 'adminNote' => '', 'createdAt' => now_ms()];
     record_attempt('submit');
     return $d;

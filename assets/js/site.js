@@ -1,5 +1,5 @@
 // Public website: shared layout + page-specific behaviour.
-import { $, $$, esc, safeUrl, bnNum, fmtDate, CLASSES, GROUPS, BANKS, RELATIONS, joinAddress, EXAMS, NOTICE_CATS, computeResult, toast, modal, avatar, LOGO_SVG, icon, hydrateIcons, monthShort } from "./common.js";
+import { $, $$, esc, safeUrl, bnNum, fmtDate, CLASSES, GROUPS, BANKS, RELATIONS, joinAddress, EXAMS, NOTICE_CATS, computeResult, ADM_REQ_FIELDS, admRequired, toast, modal, avatar, LOGO_SVG, icon, hydrateIcons, monthShort } from "./common.js";
 import { initLang, setLang, isEn, translatePage, tr, L } from "./i18n.js";
 import { DEFAULT_SETTINGS, DEFAULT_SETTINGS_EN } from "./config.js";
 import * as store from "./store.js";
@@ -275,7 +275,7 @@ const pages = {
         up.innerHTML = opt("", "— উপজেলা / থানা —") + (x ? x[2].map(u => opt(u[0], nm(u))).join("") + opt(OTHER, L("অন্যান্য (সিটি এলাকা / থানা)", "Other (city area / thana)")) : ""); up.disabled = !x || dv.disabled;
         toggleOther();
       };
-      const toggleOther = () => { const on = up.value === OTHER; other.hidden = !on; other.querySelector("input").required = on && !dv.disabled; };
+      const toggleOther = () => { const on = up.value === OTHER; other.hidden = !on; other.querySelector("input").required = on && !dv.disabled && dv.required; };
       dv.addEventListener("change", fillDistricts); ds.addEventListener("change", fillUpazilas); up.addEventListener("change", toggleOther);
       dv._fill = { fillDistricts, fillUpazilas, toggleOther };
     }
@@ -311,8 +311,26 @@ const pages = {
       if (E.stipendOwn.checked) E.stipendRelation.value = "";
     };
     [E.stipend, E.stipendBank, E.stipendOwn].forEach(el => el.addEventListener("change", syncStipend)); syncStipend();
-    // Fill the holder's name from the student's English/Bangla name when the account is the student's own.
-    E.stipendOwn.addEventListener("change", () => { if (E.stipendOwn.checked && !E.stipendAccountName.value) E.stipendAccountName.value = E.studentNameBn.value; });
+    // Fill the holder's name from the student's name when the account is the student's own.
+    E.stipendOwn.addEventListener("change", () => { if (E.stipendOwn.checked && !E.stipendAccountName.value) E.stipendAccountName.value = E.studentName.value; });
+
+    // ---- Which fields must be filled in (chosen in Admin → Settings → ভর্তি)
+    const REQ = admRequired(S);
+    const star = (holder, on) => {
+      const em = holder.querySelector(":scope > em");
+      if (on && !em) { const x = document.createElement("em"); x.textContent = "*"; holder.insertBefore(x, holder.firstChild.nextSibling); holder.insertBefore(document.createTextNode(" "), x); }
+      if (!on && em) em.remove();
+    };
+    const setReq = (el, on) => { el.required = on; const lab = el.closest("label"); if (lab) star(lab, on); };
+    for (const k of ["dob", "birthReg", "gender", "blood", "fatherName", "fatherNid", "motherName", "motherNid", "guardianJob", "prevInstitution", "prevResult"]) setReq(E[k], REQ[k]);
+    for (const k of ["birthCertDoc", "fatherNidDoc", "motherNidDoc"]) { const box = E[k].closest(".doc-up"); if (REQ[k]) box.dataset.required = "1"; else delete box.dataset.required; star($(".flabel", box), REQ[k]); }
+    star($(".adm-photo-txt b"), REQ.photo);
+    const ADDR_REQ = { pre: REQ.address, per: REQ.permanentAddress };
+    for (const p of ["pre", "per"]) {
+      for (const k of ["Division", "District", "Upazila", "PostOffice", "Village"]) setReq(E[p + k], ADDR_REQ[p]);
+      setReq(E[p + "PostCode"], REQ.postCode);
+      star($(`[data-addr="${p}"] [data-other]`), ADDR_REQ[p]);
+    }
 
     // ---- Bangla digits typed into number fields become English digits
     $$("[data-digits]", f).forEach(el => el.addEventListener("input", () => { const v = toLatin(el.value).replace(/\D/g, ""); if (v !== el.value) el.value = v; }));
@@ -373,9 +391,10 @@ const pages = {
       // required fields first, top to bottom
       const first = [...f.elements].find(el => el.willValidate && !el.checkValidity() && inS(el));
       if (first) { if (Number(stepOf(first)) !== cur) goStep(Number(stepOf(first)), false); first.reportValidity(); first.scrollIntoView?.({ block: "center", behavior: "smooth" }); return false; }
+      if (REQ.photo && !photo && inS(E.photo)) return bad(E.photo, "শিক্ষার্থীর ছবি দিন");
       for (const [name, , , label] of DOCS) { const el = E[name]; if (inS(el) && el.closest(".doc-up").dataset.required && !el.files[0]) return bad(el, `${tr(label)} ${tr("আপলোড করুন")}`); }
       const digits = el => toLatin(el.value).replace(/\D/g, "");
-      if (inS(E.birthReg) && !/^\d{17}$/.test(digits(E.birthReg))) return bad(E.birthReg, "জন্ম নিবন্ধন নম্বর ১৭ অঙ্কের হতে হবে");
+      if (inS(E.birthReg) && (E.birthReg.value || E.birthReg.required) && !/^\d{17}$/.test(digits(E.birthReg))) return bad(E.birthReg, "জন্ম নিবন্ধন নম্বর ১৭ অঙ্কের হতে হবে");
       for (const el of [E.fatherNid, E.motherNid]) if (inS(el) && el.value && !/^(\d{10}|\d{13}|\d{17})$/.test(digits(el))) return bad(el, "জাতীয় পরিচয়পত্র নম্বর ১০, ১৩ বা ১৭ অঙ্কের হতে হবে");
       for (const el of [E.prePostCode, E.perPostCode]) if (inS(el) && el.value && !/^\d{4}$/.test(digits(el))) return bad(el, "পোস্ট কোড ৪ অঙ্কের হতে হবে");
       if (inS(E.guardianPhone) && !/^01[3-9]\d{8}$/.test(toLatin(E.guardianPhone.value).replace(/[\s-]/g, "").replace(/^\+?88/, ""))) return bad(E.guardianPhone, "সঠিক মোবাইল নম্বর দিন (০১XXXXXXXXX)");
@@ -407,6 +426,7 @@ const pages = {
       if (data.stipendOwn) data.stipendRelation = "";
       if (data.stipendBank !== "অন্যান্য") data.stipendBankOther = "";
       for (const p of ["pre", "per"]) if (data[p + "Upazila"] !== "অন্যান্য") data[p + "UpazilaOther"] = "";
+      data.studentNameBn = data.studentName;  // the form now asks for one name only (kept for older records / other pages)
       data.address = joinAddress(data, "pre");
       data.permanentAddress = joinAddress(data, "per");
       return data;
@@ -427,7 +447,7 @@ const pages = {
           <p class="muted">${esc(tr(d.className))}${d.group ? ` · ${esc(tr(d.group))}` : ""} · ${L("শিক্ষাবর্ষ", "Academic year")} ${esc(bnNum(S.admissionSession))}</p></div>
         </div>
         <p class="pv-note">${icon("info", "sm")}<span>${L("জমা দেওয়ার আগে সব তথ্য ভালোভাবে মিলিয়ে নিন। কোনো ভুল থাকলে “সংশোধন করুন” বা “সম্পাদনা” চাপুন।", "Check every detail before submitting. If something is wrong, press “Make changes” or “Edit”.")}</span></p>
-        ${sec(1, "শিক্ষার্থীর তথ্য", [["শিক্ষার্থীর নাম (বাংলায়)", v(d.studentNameBn)], ["Student name (English)", v(d.studentName)], ["জন্ম তারিখ", v(dob)], ["জন্ম নিবন্ধন নম্বর", v(d.birthReg)], ["লিঙ্গ", v(d.gender)], ["রক্তের গ্রুপ", v(d.blood)], ["ভর্তিচ্ছু শ্রেণি", v(d.className)], ...(d.group ? [["বিভাগ", v(d.group)]] : []), ["জন্ম নিবন্ধন সনদ", file("birthCertDoc")]])}
+        ${sec(1, "শিক্ষার্থীর তথ্য", [["শিক্ষার্থীর নাম (ইংরেজিতে)", v(d.studentName)], ["জন্ম তারিখ", v(dob)], ["জন্ম নিবন্ধন নম্বর", v(d.birthReg)], ["লিঙ্গ", v(d.gender)], ["রক্তের গ্রুপ", v(d.blood)], ["ভর্তিচ্ছু শ্রেণি", v(d.className)], ...(d.group ? [["বিভাগ", v(d.group)]] : []), ["জন্ম নিবন্ধন সনদ", file("birthCertDoc")]])}
         ${sec(2, "পিতা-মাতা ও অভিভাবকের তথ্য", [["পিতার নাম", v(d.fatherName)], ["পিতার জাতীয় পরিচয়পত্র (NID) নম্বর", v(d.fatherNid)], ["পিতার জাতীয় পরিচয়পত্রের কপি", file("fatherNidDoc")], ["মাতার নাম", v(d.motherName)], ["মাতার জাতীয় পরিচয়পত্র (NID) নম্বর", v(d.motherNid)], ["মাতার জাতীয় পরিচয়পত্রের কপি", file("motherNidDoc")], ["অভিভাবকের মোবাইল", v(d.guardianPhone)], ["অভিভাবকের পেশা", v(d.guardianJob)]])}
         ${sec(3, "ঠিকানা", [["বর্তমান ঠিকানা", v(d.address)], ["স্থায়ী ঠিকানা", d.sameAddress ? `${v(d.permanentAddress)} <small class="muted">(${L("বর্তমান ঠিকানার মতো", "same as present")})</small>` : v(d.permanentAddress)]])}
         ${sec(4, "উপবৃত্তি ও ব্যাংক হিসাব", d.stipend || d.stipendAccountNo ? [["উপবৃত্তি", d.stipend ? L("পাচ্ছে", "Receiving") : L("পাচ্ছে না", "Not receiving")], ["ব্যাংক / মোবাইল ব্যাংকিং", v(d.stipendBank === "অন্যান্য" ? d.stipendBankOther : d.stipendBank)], ["হিসাব নম্বর", v(d.stipendAccountNo)], ["হিসাবধারীর নাম", v(d.stipendAccountName)], ["হিসাবধারীর সম্পর্ক", d.stipendOwn ? L("শিক্ষার্থী নিজে", "The student") : v(d.stipendRelation)]] : [["উপবৃত্তি", L("পাচ্ছে না", "Not receiving")]])}
@@ -621,7 +641,7 @@ function printApplication(a) {
   <style>body{font-family:"Noto Sans","SutonnyOMJ","Noto Serif Bengali",sans-serif;max-width:760px;margin:24px auto;color:#111;padding:0 16px}h1,h2{text-align:center;margin:4px}table{width:100%;border-collapse:collapse;margin-top:16px}th,td{border:1px solid #999;padding:7px 10px;text-align:left;vertical-align:top}th{width:34%;background:#f3f3f3}.top{display:flex;justify-content:space-between;align-items:flex-start;gap:16px}.ph{width:110px;height:130px;border:1px solid #999;object-fit:cover;display:grid;place-items:center;font-size:12px}.sign{display:flex;justify-content:space-between;margin-top:70px}.sign span{border-top:1px solid #333;padding-top:4px}</style></head><body>
   <h1>${esc(S.nameBn)}</h1><h2 style="font-weight:400">${esc(S.nameEn)}</h2><p style="text-align:center">${esc(S.address || "")}</p><hr>
   <div class="top"><div><h2 style="text-align:left">${L(`ভর্তি আবেদন — শিক্ষাবর্ষ ${esc(a.session)}`, `Admission Application — Academic year ${esc(a.session)}`)}</h2><p>${L("ট্র্যাকিং আইডি", "Tracking ID")}: <b>${esc(a.id)}</b><br>${L("তারিখ", "Date")}: ${fmtDate(a.createdAt)}</p></div>${a.photo ? `<img class="ph" src="${a.photo}">` : `<div class="ph">${L("ছবি", "Photo")}</div>`}</div>
-  <table>${row("শিক্ষার্থীর নাম (বাংলা)", a.studentNameBn)}${row("Student name (English)", a.studentName)}${row("জন্ম তারিখ", a.dob)}${row("জন্ম নিবন্ধন নম্বর", a.birthReg)}${row("লিঙ্গ", a.gender)}${row("রক্তের গ্রুপ", a.blood)}${row("ভর্তিচ্ছু শ্রেণি", a.className)}${row("বিভাগ", a.group)}${row("পিতার নাম", a.fatherName)}${row("পিতার জাতীয় পরিচয়পত্র নম্বর", a.fatherNid)}${row("মাতার নাম", a.motherName)}${row("মাতার জাতীয় পরিচয়পত্র নম্বর", a.motherNid)}${row("অভিভাবকের মোবাইল", a.guardianPhone)}${row("বর্তমান ঠিকানা", a.address)}${row("স্থায়ী ঠিকানা", a.permanentAddress)}${row(L("পূর্ববর্তী প্রতিষ্ঠান", "Previous institution"), a.prevInstitution)}${row(L("সর্বশেষ ফলাফল", "Last result"), a.prevResult)}${row("অন্যান্য তথ্য", a.notes)}${row("উপবৃত্তি", a.stipend === "1" ? "পাচ্ছে" : "")}${row("ব্যাংক / মোবাইল ব্যাংকিং", a.stipendBank === "অন্যান্য" ? a.stipendBankOther : a.stipendBank)}${row("হিসাব নম্বর", a.stipendAccountNo)}${row("হিসাবধারীর নাম", a.stipendAccountName)}${row("হিসাবধারীর সম্পর্ক", a.stipendAccountNo ? (a.stipendOwn === "1" ? "শিক্ষার্থী নিজে" : a.stipendRelation) : "")}${row("জমা দেওয়া কাগজ", [a.birthCertFile && "জন্ম নিবন্ধন সনদ", a.fatherNidFile && "পিতার জাতীয় পরিচয়পত্র", a.motherNidFile && "মাতার জাতীয় পরিচয়পত্র"].filter(Boolean).map(tr).join(", "))}</table>
+  <table>${a.studentNameBn && a.studentNameBn !== a.studentName ? row("শিক্ষার্থীর নাম (বাংলা)", a.studentNameBn) : ""}${row("শিক্ষার্থীর নাম (ইংরেজিতে)", a.studentName)}${row("জন্ম তারিখ", a.dob)}${row("জন্ম নিবন্ধন নম্বর", a.birthReg)}${row("লিঙ্গ", a.gender)}${row("রক্তের গ্রুপ", a.blood)}${row("ভর্তিচ্ছু শ্রেণি", a.className)}${row("বিভাগ", a.group)}${row("পিতার নাম", a.fatherName)}${row("পিতার জাতীয় পরিচয়পত্র নম্বর", a.fatherNid)}${row("মাতার নাম", a.motherName)}${row("মাতার জাতীয় পরিচয়পত্র নম্বর", a.motherNid)}${row("অভিভাবকের মোবাইল", a.guardianPhone)}${row("বর্তমান ঠিকানা", a.address)}${row("স্থায়ী ঠিকানা", a.permanentAddress)}${row(L("পূর্ববর্তী প্রতিষ্ঠান", "Previous institution"), a.prevInstitution)}${row(L("সর্বশেষ ফলাফল", "Last result"), a.prevResult)}${row("অন্যান্য তথ্য", a.notes)}${row("উপবৃত্তি", a.stipend === "1" ? "পাচ্ছে" : "")}${row("ব্যাংক / মোবাইল ব্যাংকিং", a.stipendBank === "অন্যান্য" ? a.stipendBankOther : a.stipendBank)}${row("হিসাব নম্বর", a.stipendAccountNo)}${row("হিসাবধারীর নাম", a.stipendAccountName)}${row("হিসাবধারীর সম্পর্ক", a.stipendAccountNo ? (a.stipendOwn === "1" ? "শিক্ষার্থী নিজে" : a.stipendRelation) : "")}${row("জমা দেওয়া কাগজ", [a.birthCertFile && "জন্ম নিবন্ধন সনদ", a.fatherNidFile && "পিতার জাতীয় পরিচয়পত্র", a.motherNidFile && "মাতার জাতীয় পরিচয়পত্র"].filter(Boolean).map(tr).join(", "))}</table>
   <div class="sign"><span>${L("অভিভাবকের স্বাক্ষর", "Guardian's signature")}</span><span>${L("গ্রহণকারীর স্বাক্ষর", "Received by")}</span><span>${L("অধ্যক্ষের স্বাক্ষর", "Principal's signature")}</span></div>
   <script>window.onload=()=>document.fonts.ready.then(()=>window.print())<\/script></body></html>`);
   w.document.close();
