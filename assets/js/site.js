@@ -92,13 +92,65 @@ const sortNotices = a => a.sort((x, y) => (y.pinned ? 1 : 0) - (x.pinned ? 1 : 0
 const empty = t => `<div class="empty">${t}</div>`;
 const errBox = e => { console.error(e); return empty("তথ্য লোড করা যায়নি। পরে আবার চেষ্টা করুন।"); };
 
+const isImg = u => u.startsWith("data:image") || /\.(png|jpe?g|webp|gif)(\?|$)/i.test(u);
 function showNotice(x) {
   const u = safeUrl(x.fileUrl);
-  modal(`<span class="chip">${esc(x.category || "সাধারণ")}</span><h2 class="modal-title">${esc(x.title)}</h2>
-    <p class="muted">${L("প্রকাশ", "Published")}: ${fmtDate(x.createdAt)}</p><div class="prose">${esc(x.body || "").replace(/\n/g, "<br>")}</div>
-    ${u ? (u.startsWith("data:image") || /\.(png|jpe?g|webp|gif)(\?|$)/i.test(u) ? `<img class="notice-img" src="${esc(u)}" alt="">` : "") +
-      `<p><a class="btn btn-primary" href="${esc(u)}" target="_blank" rel="noopener" ${u.startsWith("data:") ? "download" : ""}>${icon("download")}সংযুক্তি দেখুন / ডাউনলোড</a></p>` : ""}
-    <p><button class="btn btn-ghost" onclick="window.print()">${icon("printer")}প্রিন্ট</button></p>`, { wide: true });
+  const link = new URL("notices.html?id=" + encodeURIComponent(x.id || ""), location.href).href;
+  const m = modal(`<article class="nv">
+    <header class="nv-head"><span class="chip">${esc(x.category || "সাধারণ")}</span><span class="nv-date">${icon("calendar", "sm")}${fmtDate(x.createdAt)}</span></header>
+    <h2 class="modal-title nv-title">${esc(x.title)}</h2>
+    ${x.body ? `<div class="prose nv-body">${esc(x.body)}</div>` : ""}
+    ${u && isImg(u) ? `<img class="notice-img" src="${esc(u)}" alt="${esc(x.title)}">` : ""}
+    ${u ? `<a class="nv-file" href="${esc(u)}" target="_blank" rel="noopener" ${u.startsWith("data:") ? "download" : ""}><span class="nv-file-ic">${icon(isImg(u) ? "image" : "file")}</span><span><b>সংযুক্তি</b><small>${isImg(u) ? "ছবি দেখুন / ডাউনলোড" : "PDF / ফাইল খুলুন বা ডাউনলোড করুন"}</small></span>${icon("download", "sm")}</a>` : ""}
+    <footer class="nv-actions no-print">
+      <button type="button" class="btn btn-primary" data-nprint>${icon("printer")}প্রিন্ট করুন</button>
+      ${x.id ? `<button type="button" class="btn btn-ghost" data-ncopy>${icon("link")}লিংক কপি</button>` : ""}
+    </footer></article>`, { wide: true });
+  $("[data-nprint]", m.el).onclick = () => printNotice(x);
+  $("[data-ncopy]", m.el)?.addEventListener("click", async () => {
+    try { if (navigator.share && matchMedia("(pointer:coarse)").matches) await navigator.share({ title: x.title, url: link }); else { await navigator.clipboard.writeText(link); toast(L("লিংক কপি হয়েছে", "Link copied")); } }
+    catch (err) { if (err?.name !== "AbortError") prompt(L("লিংকটি কপি করুন:", "Copy this link:"), link); }
+  });
+}
+/** A notice on the madrasha's letterhead, ready for A4 printing. */
+function printNotice(x) {
+  const w = window.open("", "_blank"); if (!w) return toast(L("পপ-আপ চালু করুন", "Please allow pop-ups"), "err");
+  const u = safeUrl(x.fileUrl), abs = u && !u.startsWith("data:") ? new URL(u, location.href).href : u;
+  const ids = [S.eiin ? `EIIN: ${esc(S.eiin)}` : "", S.madrasaCode ? `${L("মাদ্রাসা কোড", "Madrasha code")}: ${esc(S.madrasaCode)}` : "", S.estd ? `${L("স্থাপিত", "Estd.")}: ${esc(bnNum(S.estd))}` : ""].filter(Boolean).join(" · ");
+  const contact = [S.phone && `${L("ফোন", "Phone")}: ${esc(S.phone)}`, S.email && `${L("ইমেইল", "Email")}: ${esc(S.email)}`].filter(Boolean).join(" · ");
+  const tail = String(x.body || "").slice(-80);
+  const signed = /আদেশক্রমে|অধ্যক্ষ|সুপার|Principal/i.test(tail) || (S.principalTitle && tail.includes(S.principalTitle));
+  const T = s => esc(tr(s));
+  w.document.write(`<!doctype html><html lang="${isEn() ? "en" : "bn"}"><head><meta charset="utf-8"><title>${esc(x.title)}</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans:wght@400;600;700&family=Noto+Serif+Bengali:wght@400;600;700&display=swap">
+<style>
+*{box-sizing:border-box}body{margin:0;font-family:"Noto Serif Bengali","Noto Sans",serif;color:#111;font-size:12.5pt;line-height:1.75}
+.page{position:relative;isolation:isolate;max-width:186mm;margin:0 auto;padding:6mm 2mm;min-height:270mm;display:flex;flex-direction:column}
+.wm{position:absolute;inset:0;z-index:-1;display:grid;place-items:center;pointer-events:none;opacity:.045}.wm svg{width:120mm;height:120mm}
+.lh{display:grid;grid-template-columns:22mm 1fr 22mm;align-items:center;gap:4mm;text-align:center}.lh svg{width:20mm;height:20mm}
+.lh h1{margin:0;font-size:21pt;color:#052E59;line-height:1.3}.lh .en{font-family:"Noto Sans",sans-serif;font-size:10.5pt;letter-spacing:.06em;text-transform:uppercase;color:#333}
+.lh .sub{font-size:10pt;color:#444;line-height:1.5}
+.rule{height:0;border-top:2.5pt solid #052E59;border-bottom:1pt solid #E8B742;padding-top:1.2pt;margin:3mm 0 5mm}
+.meta{display:flex;justify-content:space-between;font-size:11pt}
+.kind{text-align:center;margin:6mm 0 4mm}.kind span{display:inline-block;border:1.2pt solid #052E59;padding:1mm 9mm;font-size:15pt;font-weight:700;color:#052E59;letter-spacing:.04em}
+.subj{font-weight:700;margin:0 0 4mm}.body{white-space:pre-wrap;text-align:justify}
+.att{margin-top:5mm}.att img{max-width:100%;max-height:120mm;display:block;margin:2mm auto;border:1px solid #ccc}.att p{font-size:10.5pt;color:#444}
+.sign{margin-top:auto;padding-top:22mm;display:flex;justify-content:flex-end}.sign div{text-align:center;min-width:60mm;border-top:1pt solid #333;padding-top:1.5mm;font-size:11.5pt;line-height:1.5}
+.foot{margin-top:8mm;border-top:.6pt solid #bbb;padding-top:2mm;font-size:8.5pt;color:#666;display:flex;justify-content:space-between;gap:4mm;font-family:"Noto Sans",sans-serif}
+@page{size:A4;margin:12mm}@media screen{body{background:#eee}.page{background:#fff;margin:10mm auto;padding:14mm;box-shadow:0 2px 10px #0003}}
+</style></head><body><div class="page">
+<div class="wm">${LOGO_SVG}</div>
+<header class="lh">${LOGO_SVG}<div><h1>${esc(S.nameBn)}</h1>${S.nameEn && S.nameEn !== S.nameBn ? `<div class="en">${esc(S.nameEn)}</div>` : ""}${S.address ? `<div class="sub">${esc(S.address)}</div>` : ""}${ids ? `<div class="sub">${ids}</div>` : ""}${contact ? `<div class="sub">${contact}</div>` : ""}</div><span></span></header>
+<div class="rule"></div>
+<div class="meta"><span>${T("বিষয়ের ধরন")}: ${T(x.category || "সাধারণ")}</span><span>${T("তারিখ")}: ${fmtDate(x.createdAt)}</span></div>
+<div class="kind"><span>${T("নোটিশ")}</span></div>
+<p class="subj">${T("বিষয়")}: ${esc(x.title)}</p>
+${x.body ? `<div class="body">${esc(x.body)}</div>` : ""}
+${u ? `<div class="att">${isImg(u) ? `<img src="${esc(abs)}" alt="">` : `<p>${T("সংযুক্তি")}: ${esc(abs.startsWith("data:") ? T("ওয়েবসাইটে দেখুন") : abs)}</p>`}</div>` : ""}
+${signed ? "" : `<div class="sign"><div>${S.principalName ? esc(S.principalName) + "<br>" : ""}${esc(S.principalTitle || L("অধ্যক্ষ", "Principal"))}<br>${esc(S.nameBn)}</div></div>`}
+<footer class="foot"${signed ? ' style="margin-top:auto"' : ""}><span>${esc(location.host ? new URL("notices.html", location.href).href : "")}</span><span>${T("প্রিন্টের তারিখ")}: ${fmtDate(Date.now())}</span></footer>
+</div><script>(document.fonts ? document.fonts.ready : Promise.resolve()).then(() => { const im = [...document.images].filter(i => !i.complete); Promise.all(im.map(i => new Promise(r => { i.onload = i.onerror = r; }))).then(() => setTimeout(() => window.print(), 150)); });<\/script></body></html>`);
+  w.document.close();
 }
 
 // ---------------------------------------------------------------- Pages
