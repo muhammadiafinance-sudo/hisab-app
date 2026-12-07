@@ -81,6 +81,7 @@ service cloud.firestore {
     match /certificates/{id} { allow read, write: if isAdmin(); }
     // Important documents of the institution (PDF / JPEG scans): admins only.
     match /importantDocs/{id} { allow read, write: if isAdmin(); }
+    match /invoices/{id} { allow read, write: if isAdmin(); }
     match /settings/{id} { allow read: if true; allow write: if isAdmin(); }
     match /users/{uid}   { allow read: if signedIn() && request.auth.uid == uid; allow write: if false; }
     match /{document=**} { allow read, write: if false; }

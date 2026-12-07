@@ -4,6 +4,7 @@ import * as store from "./store.js";
 import { screenSheet, printSheets } from "./marksheet.js";
 import { certificatesView } from "./certificates.js";
 import { importantDocsView } from "./docs.js";
+import { feesView, studentFeesBox } from "./fees.js";
 import { openStaffForm, printStaffForms, exportStaffCSV, staffProgress, STAFF_DOCS, STAFF_EXTRA } from "./staff.js";
 
 let STAFF = {}; // teacherId → private staff record (admin only)
@@ -131,6 +132,7 @@ const SECTIONS = [
   ["subjects", "book", "বিষয় ও নম্বর"],
   ["admissions", "inbox", "ভর্তি আবেদন"],
   ["students", "cap", "শিক্ষার্থী"],
+  ["fees", "receipt", "ফি ও পেমেন্ট"],
   ["stipend", "wallet", "উপবৃত্তি"],
   ["certificates", "award", "সনদ বিতরণ"],
   ["documents", "folder", "গুরুত্বপূর্ণ কাগজপত্র"],
@@ -628,6 +630,7 @@ function viewStudent(x, reload) {
         <section><h4>উপবৃত্তি / ব্যাংক হিসাব</h4>${kv([["উপবৃত্তি", onStipend(x) ? "পাচ্ছে" : "না"], ["ব্যাংক / মোবাইল ব্যাংকিং", bankName(x)], ["হিসাব নম্বর", x.stipendAccountNo], ["হিসাবধারীর নাম", x.stipendAccountName], ["হিসাবধারী", x.stipendRelation]])}</section>
       </div>
       <section><h4>সংযুক্ত কাগজপত্র</h4><div class="doc-list" id="stuDocs">${docs()}</div></section>
+      <section id="stuFees"></section>
       <div class="form-actions"><button class="btn btn-ghost" data-print>${icon("printer")}প্রিন্ট</button><span class="spacer"></span><button class="btn btn-primary" data-editstu>${icon("edit")}সম্পাদনা</button></div>
     </div>`, { wide: true });
   const bind = () => {
@@ -645,6 +648,7 @@ function viewStudent(x, reload) {
     });
   };
   bind();
+  studentFeesBox($("#stuFees", m.el), x, S).then(() => hydrateIcons(m.el)).catch(() => { });
   $("[data-editstu]", m.el).onclick = () => { m.close(); editRecord("students", x, reload); };
   $("[data-print]", m.el).onclick = () => printStudentProfile(x);
 }
@@ -726,6 +730,7 @@ function printIdCards(list) {
 const VIEWS = {
   certificates: () => certificatesView(view(), { S, USER }),
   documents: () => importantDocsView(view(), { USER }),
+  fees: () => feesView(view(), { S, USER }),
   async dashboard() {
     const cols = ["students", "admissions", "notices", "results", "teachers", "messages"];
     const data = Object.fromEntries(await Promise.all(cols.map(async c => [c, await store.list(c)])));

@@ -10,7 +10,7 @@
 declare(strict_types=1);
 
 const API_VERSION = '1.0';
-const COLLECTIONS = ['notices', 'events', 'results', 'admissions', 'students', 'teachers', 'gallery', 'downloads', 'routines', 'messages', 'settings', 'staffRecords', 'admissionStatus', 'admissionFiles', 'publicFiles', 'certificates', 'importantDocs'];
+const COLLECTIONS = ['notices', 'events', 'results', 'admissions', 'students', 'teachers', 'gallery', 'downloads', 'routines', 'messages', 'settings', 'staffRecords', 'admissionStatus', 'admissionFiles', 'publicFiles', 'certificates', 'importantDocs', 'invoices'];
 const PRIVATE_DIR = __DIR__ . '/data/private';
 function valid_private_name(string $n): bool { return (bool) preg_match('/^\d{8}_[a-f0-9]{16}\.[a-z0-9]{2,5}$/', $n); }
 const PUBLISHABLE = ['notices', 'events', 'teachers', 'gallery', 'downloads', 'routines'];
@@ -23,6 +23,7 @@ const ADMISSION_FILES = ['birthCertFile', 'fatherNidFile', 'motherNidFile'];
 const ADMISSION_REQUIRED = ['studentNameBn', 'studentName', 'fatherName', 'motherName', 'className', 'guardianPhone', 'address'];
 
 $CFG = require __DIR__ . '/config.php';
+require __DIR__ . '/portal.php';
 
 header('Content-Type: application/json; charset=utf-8');
 header('X-Content-Type-Options: nosniff');
@@ -270,6 +271,7 @@ if ($a === 'file') {
     readfile(PRIVATE_DIR . "/$n");
     exit;
 }
+if (in_array($a, ['pay_return', 'pay_ipn', 'demo_pay'], true)) portal_route_raw($a);
 if ($_SERVER['REQUEST_METHOD'] !== 'POST') fail('Method not allowed', 405);
 if ($a === 'admupload') {
     // Public: a document (birth certificate / parent NID, JPG/PNG or PDF, max 5 MB) sent with
@@ -512,5 +514,6 @@ switch ($a) {
         out(true);
     }
     default:
+        if (str_starts_with($a, 'portal_') || $a === 'payments_log') portal_route($a);
         fail('Unknown action', 404);
 }
