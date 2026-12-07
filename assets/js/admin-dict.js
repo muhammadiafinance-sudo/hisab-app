@@ -813,5 +813,14 @@ export const ADMIN_DICT = {
   "বর্তমান ঠিকানা": "Present address",
   "স্থায়ী ঠিকানা": "Permanent address",
   "পোস্ট কোড": "Post code",
-  "পূর্ববর্তী প্রতিষ্ঠানের নাম": "Previous institution"
+  "পূর্ববর্তী প্রতিষ্ঠানের নাম": "Previous institution",
+  "যে সনদ দেওয়া হচ্ছে *": "Certificates being handed over *",
+  "যে সনদ দেওয়া হচ্ছে": "Certificates being handed over",
+  "— এই শিক্ষার্থীর প্রতিষ্ঠানে থাকা {}টি সনদ; একসাথে দিতে টিক দিন": "— {} certificates of this student are here; tick to hand them over together",
+  "সব বাছাই করুন": "Select all",
+  "{}টি সনদ বিতরণ সম্পন্ন করুন": "Hand over {} certificates",
+  "কমপক্ষে একটি সনদ বাছাই করুন": "Select at least one certificate",
+  "{}টি সনদ বিতরণ সম্পন্ন হয়েছে": "{} certificates handed over",
+  "— {} {}": "— {} {}",
+  "পিতা: {} · ": "Father: {} · "
 };

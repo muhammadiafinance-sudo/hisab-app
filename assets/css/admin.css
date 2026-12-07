@@ -483,3 +483,5 @@ html[lang="en"] .admin-lang { font-family: "Hind Siliguri", sans-serif; }
 .req-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px 20px; }
 @media (max-width: 900px) { .req-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (max-width: 560px) { .req-grid { grid-template-columns: minmax(0, 1fr); } }
+.cert-types .give-list { flex-direction: column; flex-wrap: nowrap; }
+.cert-types .ct-h .linkish { margin-left: 6px; font-weight: 600; }
