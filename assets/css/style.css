@@ -1041,3 +1041,19 @@ input[type=checkbox], input[type=radio] { accent-color: var(--navy); }
   .pr-list { grid-auto-flow: column; grid-auto-columns: max-content; overflow-x: auto; }
   .pay-bar .btn { width: 100%; }
 }
+
+/* ---------------------------------------------------------- Notice view */
+.nv { display: flex; flex-direction: column; gap: 12px; }
+.nv-head { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; padding-right: 44px; }
+.nv-date { display: inline-flex; align-items: center; gap: 6px; color: var(--muted); font-size: .92rem; }
+.nv-title { margin: 0; padding-bottom: 12px; border-bottom: 2px solid var(--gold); line-height: 1.4; }
+.nv-body { white-space: pre-wrap; overflow-wrap: anywhere; color: var(--text); }
+.nv .notice-img { margin: 0; max-width: 100%; }
+.nv-file { display: flex; align-items: center; gap: 12px; padding: 12px 14px; border: 1px solid var(--line); border-left: 3px solid var(--sky-dark); background: var(--brand-tint); color: var(--navy); }
+.nv-file:hover { border-color: var(--brand-line); color: var(--navy); }
+.nv-file > span:nth-child(2) { flex: 1; min-width: 0; }
+.nv-file b, .nv-file small { display: block; }
+.nv-file small { color: var(--text-2); }
+.nv-file-ic { display: grid; place-items: center; width: 40px; height: 40px; background: #fff; color: var(--sky-dark); flex: none; }
+.nv-actions { display: flex; flex-wrap: wrap; gap: 10px; padding-top: 14px; border-top: 1px solid var(--line); }
+@media (max-width: 560px) { .nv-actions .btn { flex: 1 1 140px; } }
