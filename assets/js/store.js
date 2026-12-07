@@ -12,7 +12,7 @@ export let MODE = "none";
 // and start loading the SDK at once.
 const MODE_KEY = "siam_mode";
 function rememberedMode() {
-  try { const m = JSON.parse(localStorage.getItem(MODE_KEY)); return m && Date.now() - m.t < 7 * 864e5 ? m.mode : null; } catch { return null; }
+  try { const m = JSON.parse(localStorage.getItem(MODE_KEY)); return m && (m.mode === "api" || Date.now() - m.t < 7 * 864e5) ? m.mode : null; } catch { return null; }
 }
 async function detect() {
   if (BACKEND === "firebase") return MODE = fbConfigured ? "firebase" : "none";
@@ -23,9 +23,12 @@ async function detect() {
       const r = await fetch(API_URL + "?a=ping", { signal: ctl.signal, cache: "no-store", credentials: "same-origin" });
       clearTimeout(t);
       const j = await r.json();
-      if (j?.ok && j.data?.backend === "php") { try { localStorage.removeItem(MODE_KEY); } catch { } return MODE = "api"; }
+      if (j?.ok && j.data?.backend === "php") { try { localStorage.setItem(MODE_KEY, JSON.stringify({ mode: "api", t: Date.now() })); } catch { } return MODE = "api"; }
     } catch { /* not a PHP host (e.g. GitHub Pages) */ }
     if (BACKEND === "php") console.warn("PHP backend not reachable at", API_URL);
+    // This browser has used this site's own PHP server before: a failed probe means the
+    // server is briefly down — never switch to the old Firebase data in the meantime.
+    if (BACKEND === "auto" && rememberedMode() === "api") return MODE = "none";
   }
   if (fbConfigured) try { localStorage.setItem(MODE_KEY, JSON.stringify({ mode: "firebase", t: Date.now() })); } catch { }
   return MODE = fbConfigured ? "firebase" : "none";
