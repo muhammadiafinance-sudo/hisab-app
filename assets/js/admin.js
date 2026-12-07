@@ -1,4 +1,5 @@
 // Admin portal
+import { ADM_REQ_FIELDS, admRequired } from "./common.js";
 import { $, $$, esc, safeUrl, bnNum, fmtDate, CLASSES, GROUPS, EXAMS, NOTICE_CATS, DEFAULT_SUBJECTS, subjectsFor, normSubject, defaultPass, computeResult, toast, modal, avatar, downloadFile, toCSV, parseCSV, LOGO_SVG, icon, hydrateIcons, emptyState, BANKS, RELATIONS, onStipend, joinAddress } from "./common.js";
 import * as store from "./store.js";
 import { screenSheet, printSheets } from "./marksheet.js";
@@ -841,7 +842,7 @@ const VIEWS = {
     };
     const draw = () => {
       const f = filtered(); $("#count").textContent = `মোট ${bnNum(f.length)}টি আবেদন`;
-      $("#tbl").innerHTML = f.length ? `<table class="table adm-table"><thead><tr><th class="chk"><input type="checkbox" id="chkAll" title="সব অপেক্ষমাণ নির্বাচন"></th><th></th><th>ট্র্যাকিং আইডি</th><th>শিক্ষার্থী</th><th>শ্রেণি</th><th>মোবাইল</th><th>তারিখ</th><th>অবস্থা</th><th class="act"></th></tr></thead><tbody>${f.map(a => `<tr><td class="chk">${a.status === "Admitted" ? "" : `<input type="checkbox" data-chk="${esc(a.id)}" ${picked.has(a.id) ? "checked" : ""}>`}</td><td>${avatar(a.photo, a.studentNameBn || a.studentName)}</td><td><code>${esc(a.id)}</code></td><td><b>${esc(a.studentNameBn)}</b><br><small class="muted">${esc(a.studentName)}</small></td><td>${esc(a.className)}${a.group ? `<br><small>${esc(a.group)}</small>` : ""}</td><td><a href="tel:${esc(a.guardianPhone)}">${esc(a.guardianPhone)}</a></td><td>${fmtDate(a.createdAt)}</td><td>${statusBadge(a.status)}</td><td class="act"><div class="row-btns">${a.status === "Admitted" ? "" : `<button class="btn btn-sm btn-ok" data-admit="${esc(a.id)}" title="তথ্য না দেখেই ভর্তি করে শিক্ষার্থী তালিকায় যুক্ত করুন">${icon("check", "sm")}ভর্তি করুন</button>`}<button class="btn btn-sm btn-ghost" data-open="${esc(a.id)}">${icon("eye", "sm")}দেখুন</button></div></td></tr>`).join("")}</tbody></table>` : emptyState("inbox", "কোনো আবেদন পাওয়া যায়নি।", "", "in-card");
+      $("#tbl").innerHTML = f.length ? `<table class="table adm-table"><thead><tr><th class="chk"><input type="checkbox" id="chkAll" title="সব অপেক্ষমাণ নির্বাচন"></th><th></th><th>ট্র্যাকিং আইডি</th><th>শিক্ষার্থী</th><th>শ্রেণি</th><th>মোবাইল</th><th>তারিখ</th><th>অবস্থা</th><th class="act"></th></tr></thead><tbody>${f.map(a => `<tr><td class="chk">${a.status === "Admitted" ? "" : `<input type="checkbox" data-chk="${esc(a.id)}" ${picked.has(a.id) ? "checked" : ""}>`}</td><td>${avatar(a.photo, a.studentNameBn || a.studentName)}</td><td><code>${esc(a.id)}</code></td><td><b>${esc(a.studentNameBn || a.studentName)}</b>${a.studentNameBn && a.studentName && a.studentNameBn !== a.studentName ? `<br><small class="muted">${esc(a.studentName)}</small>` : ""}</td><td>${esc(a.className)}${a.group ? `<br><small>${esc(a.group)}</small>` : ""}</td><td><a href="tel:${esc(a.guardianPhone)}">${esc(a.guardianPhone)}</a></td><td>${fmtDate(a.createdAt)}</td><td>${statusBadge(a.status)}</td><td class="act"><div class="row-btns">${a.status === "Admitted" ? "" : `<button class="btn btn-sm btn-ok" data-admit="${esc(a.id)}" title="তথ্য না দেখেই ভর্তি করে শিক্ষার্থী তালিকায় যুক্ত করুন">${icon("check", "sm")}ভর্তি করুন</button>`}<button class="btn btn-sm btn-ghost" data-open="${esc(a.id)}">${icon("eye", "sm")}দেখুন</button></div></td></tr>`).join("")}</tbody></table>` : emptyState("inbox", "কোনো আবেদন পাওয়া যায়নি।", "", "in-card");
     };
     // ---- Quick admission (approve without opening the application): one row or many at once
     const picked = new Set();
@@ -1112,8 +1113,11 @@ const VIEWS = {
       ]]
     ];
     const all = F.flatMap(g => g[1]);
+    const reqPanel = `<section class="panel"><h3>ভর্তি আবেদন ফরম — বাধ্যতামূলক ঘর</h3>
+        <p class="muted small">টিক দেওয়া ঘরগুলো পূরণ না করলে আবেদন জমা দেওয়া যাবে না (ফরমে <b>*</b> চিহ্ন দেখাবে)। টিক না থাকলে ঘরটি ঐচ্ছিক। শিক্ষার্থীর নাম, ভর্তিচ্ছু শ্রেণি ও অভিভাবকের মোবাইল নম্বর সবসময় বাধ্যতামূলক।</p>
+        <div class="req-grid">${(() => { const R = admRequired(S); return ADM_REQ_FIELDS.map(([k, l]) => `<label class="check"><input type="checkbox" data-req="${k}" ${R[k] ? "checked" : ""}> ${l}</label>`).join(""); })()}</div></section>`;
     view().innerHTML = `<form id="setForm" class="settings">
-      ${F.map(([t, fs]) => `<section class="panel"><h3>${t}</h3><div class="form-grid">${fs.map(f => fieldHtml(f, S)).join("")}</div></section>`).join("")}
+      ${F.map(([t, fs]) => `<section class="panel"><h3>${t}</h3><div class="form-grid">${fs.map(f => fieldHtml(f, S)).join("")}</div></section>` + (t === "ভর্তি" ? reqPanel : "")).join("")}
       <section class="panel"><h3>শ্রেণিভিত্তিক বিষয়সমূহ</h3><p class="muted small">বিষয়, বিষয় কোড, পূর্ণমান ও পাস নম্বর এখন আলাদা পাতায়: <a class="link" href="#subjects">বিষয় ও নম্বর ${icon("arrowRight", "sm")}</a></p></section>
       <div class="sticky-save"><button class="btn btn-primary btn-lg" type="submit">${icon("check")}সেটিংস সংরক্ষণ করুন</button></div></form>
       ${store.MODE === "firebase"
@@ -1134,6 +1138,7 @@ const VIEWS = {
     form.addEventListener("submit", async e => {
       e.preventDefault(); if (!form.reportValidity()) return;
       const d = readForm(form, all);
+      d.admissionRequired = Object.fromEntries($$("[data-req]", form).map(c => [c.dataset.req, c.checked]));
       try { await store.saveSettings(d); S = await store.getSettings(true); toast("সেটিংস সংরক্ষিত হয়েছে"); } catch (err) { toast(err.message, "err"); }
     });
     $("#pwForm")?.addEventListener("submit", async e => { e.preventDefault(); const f = e.target; try { await store.changePassword(f.current.value, f.pw.value); f.reset(); toast("পাসওয়ার্ড পরিবর্তন হয়েছে"); } catch (err) { toast(err.message, "err"); } });

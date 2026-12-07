@@ -54,6 +54,16 @@ export function joinAddress(x, p) {
   const po = g("PostOffice") ? "ডাকঘর: " + g("PostOffice") + (g("PostCode") ? "-" + g("PostCode") : "") : "";
   return [g("Village"), po, up && "উপজেলা: " + up, g("District") && "জেলা: " + g("District"), g("Division") && "বিভাগ: " + g("Division")].filter(Boolean).join(", ");
 }
+/** Admission form fields whose "required" (*) the admin chooses in Settings: [key, label, default].
+ *  The student's name, class and the guardian's mobile number are always required. */
+export const ADM_REQ_FIELDS = [
+  ["photo", "শিক্ষার্থীর ছবি", false], ["dob", "জন্ম তারিখ", true], ["birthReg", "জন্ম নিবন্ধন নম্বর", true], ["gender", "লিঙ্গ", true], ["blood", "রক্তের গ্রুপ", false],
+  ["birthCertDoc", "জন্ম নিবন্ধন সনদের কপি", true], ["fatherName", "পিতার নাম", true], ["fatherNid", "পিতার NID নম্বর", false], ["fatherNidDoc", "পিতার NID-এর কপি", false],
+  ["motherName", "মাতার নাম", true], ["motherNid", "মাতার NID নম্বর", false], ["motherNidDoc", "মাতার NID-এর কপি", false], ["guardianJob", "অভিভাবকের পেশা", false],
+  ["address", "বর্তমান ঠিকানা", true], ["permanentAddress", "স্থায়ী ঠিকানা", true], ["postCode", "পোস্ট কোড", false],
+  ["prevInstitution", "পূর্ববর্তী প্রতিষ্ঠানের নাম", false], ["prevResult", "সর্বশেষ পরীক্ষার ফলাফল", false]
+];
+export const admRequired = S => Object.fromEntries(ADM_REQ_FIELDS.map(([k, , d]) => [k, typeof S?.admissionRequired?.[k] === "boolean" ? S.admissionRequired[k] : d]));
 export const EXAMS = ["প্রথম সাময়িক পরীক্ষা", "অর্ধবার্ষিক পরীক্ষা", "দ্বিতীয় সাময়িক পরীক্ষা", "বার্ষিক পরীক্ষা", "প্রাক-নির্বাচনী পরীক্ষা", "নির্বাচনী পরীক্ষা", "মডেল টেস্ট"];
 export const NOTICE_CATS = ["সাধারণ", "ভর্তি", "পরীক্ষা", "ফলাফল", "ছুটি", "অনুষ্ঠান", "শিক্ষক-কর্মচারী"];
 
