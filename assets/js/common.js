@@ -1,5 +1,6 @@
 // Shared constants and helpers used by the public site and admin portal.
 import { getLang } from "./i18n.js";
+import { SITE_URL } from "./config.js";
 
 // Clean page addresses: siamcsbd.com/admission instead of /admission.html. The web server
 // (.htaccess on the PHP host; GitHub Pages does it by itself) serves X.html for /X.
@@ -11,6 +12,11 @@ export function pageUrl(name) {
   const u = new URL(name, location.href);
   if (!LOCAL_HOST) u.pathname = tidy(u.pathname);
   return u;
+}
+// Old GitHub Pages copy (owner.github.io/repo/...) → the real site, same page.
+if (typeof location !== "undefined" && SITE_URL && /(^|\.)github\.io$/i.test(location.hostname)) {
+  const path = location.pathname.replace(/^\/[^/]+/, "") || "/";
+  location.replace(SITE_URL + tidy(path) + location.search + location.hash);
 }
 if (typeof location !== "undefined" && !LOCAL_HOST && /\.html$/.test(location.pathname))
   try { history.replaceState(history.state, "", tidy(location.pathname) + location.search + location.hash); } catch { }

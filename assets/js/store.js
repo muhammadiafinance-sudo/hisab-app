@@ -8,6 +8,8 @@ const FB_VER = "10.14.1";
 const fbConfigured = !Object.values(FIREBASE).some(v => !v || String(v).includes("YOUR_"));
 
 export let MODE = "none";
+/** Cloudflare Turnstile site key when the own server has it set up ("" = off). */
+export let TURNSTILE = "";
 // Remember a Firebase host for a week so later page loads skip the PHP probe
 // and start loading the SDK at once.
 const MODE_KEY = "siam_mode";
@@ -27,7 +29,7 @@ async function detect() {
       const r = await fetch(API_URL + "?a=ping", { signal: ctl.signal, cache: "no-store", credentials: "same-origin" });
       clearTimeout(t);
       const j = await r.json();
-      if (j?.ok && j.data?.backend === "php") { try { localStorage.setItem(MODE_KEY, JSON.stringify({ mode: "api", t: Date.now() })); } catch { } return MODE = "api"; }
+      if (j?.ok && j.data?.backend === "php") { TURNSTILE = String(j.data.turnstile || ""); try { localStorage.setItem(MODE_KEY, JSON.stringify({ mode: "api", t: Date.now() })); } catch { } return MODE = "api"; }
     } catch { /* not a PHP host (e.g. GitHub Pages) */ }
     if (BACKEND === "php") console.warn("PHP backend not reachable at", API_URL);
     // This browser has used this site's own PHP server before: a failed probe means the
@@ -479,9 +481,12 @@ export async function readPublicFile(id) {
 
 // ---------------------------------------------------------------- Auth
 /** user: username (own server) or email (Firebase) */
-export async function login(user, password) {
+export async function login(user, password, code) {
   await ready;
-  if (MODE === "api") { const r = await api("login", { username: user, password }); csrf = r.csrf; return; }
+  if (MODE === "api") {
+    try { const r = await api("login", { username: user, password, ...(code ? { code } : {}) }); csrf = r.csrf; return; }
+    catch (e) { if (e.message === "totp_required") e.totpRequired = true; throw e; }
+  }
   if (MODE === "firebase") {
     const { auth, A } = await fb();
     await auth.signInWithEmailAndPassword(A, user, password);
@@ -524,7 +529,7 @@ export async function onAuth(cb) {
   if (MODE === "api") {
     const r = await api("me");
     csrf = r.csrf;
-    cb(r.user ? { email: r.user.username, uid: r.user.username, name: r.user.name, isAdmin: r.user.role === "admin" } : null, { needsSetup: r.needsSetup });
+    cb(r.user ? { email: r.user.username, uid: r.user.username, name: r.user.name, isAdmin: ["admin", "staff"].includes(r.user.role), isSuper: r.user.role === "admin", role: r.user.role, totp: !!r.user.totp } : null, { needsSetup: r.needsSetup });
     return;
   }
   if (MODE === "firebase") {
@@ -535,7 +540,7 @@ export async function onAuth(cb) {
         const r = await fs.getDoc(fs.doc(D, "users", u.uid));
         const role = r.exists() ? r.data().role : undefined;
         // reason tells the login page what exactly is missing
-        cb({ email: u.email, uid: u.uid, isAdmin: role === "admin" }, { reason: !r.exists() ? "no-doc" : role !== "admin" ? "role" : "", role });
+        cb({ email: u.email, uid: u.uid, isAdmin: role === "admin", isSuper: role === "admin" }, { reason: !r.exists() ? "no-doc" : role !== "admin" ? "role" : "", role });
       } catch (e) { cb({ email: u.email, uid: u.uid, isAdmin: false }, { reason: e.code === "permission-denied" ? "rules" : "error", error: e.message }); }
     });
     return;
@@ -551,9 +556,18 @@ export async function sendReset(email) {
 // Admin account management (own server only)
 export const users = {
   list: () => api("users"),
-  add: (username, password, name) => api("addUser", { username, password, name }),
+  add: (username, password, name, role) => api("addUser", { username, password, name, role }),
   remove: id => api("deleteUser", { id }),
+  setRole: (id, role) => api("setUserRole", { id, role }),
   resetPassword: (id, password) => api("resetUserPassword", { id, password })
+};
+/** Activity log (main admin, own server only). */
+export async function auditLog(before = 0) { await ready; return MODE === "api" ? api("audit", { limit: 300, before }) : null; }
+/** Two-step login for the signed-in user (own server only). */
+export const totp = {
+  begin: () => api("totp_begin"),
+  enable: code => api("totp_enable", { code }),
+  disable: password => api("totp_disable", { password })
 };
 
 // ------------------------------------------------- Student portal & fees (own server only)

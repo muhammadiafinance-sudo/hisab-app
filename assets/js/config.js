@@ -9,6 +9,9 @@
 
 // "auto" | "php" | "firebase"
 export const BACKEND = "auto";
+// The website's real address. Visitors who open the old GitHub Pages copy
+// (…github.io) are sent here, so nobody fills in forms on the old site.
+export const SITE_URL = "https://siamcsbd.com";
 // Address of the PHP backend, relative to the website pages.
 export const API_URL = "api/index.php";
 

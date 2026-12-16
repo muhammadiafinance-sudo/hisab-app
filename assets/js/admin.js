@@ -73,8 +73,16 @@ const statusBadge = s => { const x = STATUS[s] || [s, "warn"]; return `<span cla
   lf.addEventListener("submit", async e => {
     e.preventDefault(); const b = lf.querySelector("[type=submit]");
     b.disabled = true; $("#loginMsg").textContent = ""; $("#loginMsg").classList.remove("ok");
-    try { await store.login(userInput.value.trim(), lf.password.value); if (store.MODE !== "firebase") location.reload(); }
-    catch (err) { $("#loginMsg").textContent = loginError(err); lf.password.value = ""; lf.password.focus(); }
+    const codeBox = $("#loginCode");
+    try { await store.login(userInput.value.trim(), lf.password.value, codeBox && !codeBox.hidden ? lf.code.value.trim() : ""); if (store.MODE !== "firebase") location.reload(); }
+    catch (err) {
+      if (err.totpRequired && codeBox) {
+        // Password was right; this account also needs the 6-digit code from the authenticator app.
+        codeBox.hidden = false; lf.code.required = true; lf.code.focus();
+        $("#loginMsg").textContent = "মোবাইলের Authenticator অ্যাপে দেখানো ৬ সংখ্যার কোডটি দিন";
+      } else if (codeBox && !codeBox.hidden && /কোড/.test(err.message || "")) { $("#loginMsg").textContent = err.message; lf.code.value = ""; lf.code.focus(); }
+      else { $("#loginMsg").textContent = loginError(err); lf.password.value = ""; lf.password.focus(); }
+    }
     b.disabled = false;
   });
   $("#resetBtn").addEventListener("click", async () => {
@@ -120,7 +128,7 @@ async function onUser(user, info = {}) {
     USER = user; S = await store.getSettings(true);
     $("#loginView").hidden = true; $("#setupView").hidden = true; $("#appView").hidden = false;
     $("#userEmail").textContent = user.name || user.email;
-    $("#userPopName").textContent = user.email || user.name || "";
+    $("#userPopName").textContent = (user.email || user.name || "") + (store.MODE === "api" ? (user.isSuper ? " · প্রধান অ্যাডমিন" : " · স্টাফ") : "");
     $("#sbName").textContent = (isEn() ? S.nameEn : S.nameBn) || S.nameBn || $("#sbName").textContent;
     buildNav(); route();
 }
@@ -144,8 +152,12 @@ const SECTIONS = [
   ["downloads", "download", "ডাউনলোড"],
   ["messages", "mail", "বার্তা"],
   ["settings", "settings", "সেটিংস"],
-  ["backup", "database", "ব্যাকআপ"]
+  ["backup", "database", "ব্যাকআপ"],
+  ["activity", "clock", "অ্যাক্টিভিটি লগ"]
 ];
+// Sections only the main admin sees (own server: role 'admin'; staff have role 'staff').
+const SUPER_ONLY = ["activity"];
+const navSections = () => SECTIONS.filter(([k]) => !SUPER_ONLY.includes(k) || (USER?.isSuper && store.MODE === "api"));
 // ---- Shell: collapsible sidebar (desktop), slide-in menu (phone), profile menu
 const isPhone = () => matchMedia("(max-width: 900px)").matches;
 function setMenu(open) {
@@ -173,7 +185,7 @@ let GOTO = "";  // element to scroll to after the next page loads (profile menu 
 
 
 function buildNav() {
-  $("#sideNav").innerHTML = SECTIONS.map(([k, i, t]) => `<a href="#${k}" data-k="${k}" title="${t}">${icon(i)}<span>${t}</span><em data-badge="${k}"></em></a>`).join("");
+  $("#sideNav").innerHTML = navSections().map(([k, i, t]) => `<a href="#${k}" data-k="${k}" title="${t}">${icon(i)}<span>${t}</span><em data-badge="${k}"></em></a>`).join("");
   window.addEventListener("hashchange", route);
   refreshBadges();
 }
@@ -186,7 +198,7 @@ async function refreshBadges() {
 }
 async function route() {
   const k = (location.hash.slice(1) || "dashboard").split("?")[0];
-  const sec = SECTIONS.find(s => s[0] === k) || SECTIONS[0];
+  const sec = navSections().find(s => s[0] === k) || SECTIONS[0];
   $$("#sideNav a").forEach(a => a.classList.toggle("active", a.dataset.k === sec[0]));
   $("#viewTitle").innerHTML = `<span class="vt-ic">${icon(sec[1])}</span><span>${sec[2]}</span>`;
   if (isPhone()) setMenu(false);
@@ -1116,10 +1128,12 @@ const VIEWS = {
     const reqPanel = `<section class="panel"><h3>ভর্তি আবেদন ফরম — বাধ্যতামূলক ঘর</h3>
         <p class="muted small">টিক দেওয়া ঘরগুলো পূরণ না করলে আবেদন জমা দেওয়া যাবে না (ফরমে <b>*</b> চিহ্ন দেখাবে)। টিক না থাকলে ঘরটি ঐচ্ছিক। শিক্ষার্থীর নাম, ভর্তিচ্ছু শ্রেণি ও অভিভাবকের মোবাইল নম্বর সবসময় বাধ্যতামূলক।</p>
         <div class="req-grid">${(() => { const R = admRequired(S); return ADM_REQ_FIELDS.map(([k, l]) => `<label class="check"><input type="checkbox" data-req="${k}" ${R[k] ? "checked" : ""}> ${l}</label>`).join(""); })()}</div></section>`;
-    view().innerHTML = `<form id="setForm" class="settings">
+    const sup = USER.isSuper || store.MODE !== "api";
+    const roleLbl = r => r === "admin" ? `<span class="badge ok">প্রধান অ্যাডমিন</span>` : `<span class="badge">স্টাফ</span>`;
+    view().innerHTML = (sup ? "" : `<section class="panel"><p class="muted">আপনি স্টাফ হিসেবে লগইন করেছেন। প্রতিষ্ঠানের সেটিংস, বিষয়/ফি হার, ব্যবহারকারী ও ব্যাকআপ পুনরুদ্ধার শুধু প্রধান অ্যাডমিন পরিবর্তন করতে পারেন। নিচে নিজের পাসওয়ার্ড ও দুই-ধাপের লগইন ঠিক করতে পারবেন।</p></section>`) + `${sup ? `<form id="setForm" class="settings">
       ${F.map(([t, fs]) => `<section class="panel"><h3>${t}</h3><div class="form-grid">${fs.map(f => fieldHtml(f, S)).join("")}</div></section>` + (t === "ভর্তি" ? reqPanel : "")).join("")}
       <section class="panel"><h3>শ্রেণিভিত্তিক বিষয়সমূহ</h3><p class="muted small">বিষয়, বিষয় কোড, পূর্ণমান ও পাস নম্বর এখন আলাদা পাতায়: <a class="link" href="#subjects">বিষয় ও নম্বর ${icon("arrowRight", "sm")}</a></p></section>
-      <div class="sticky-save"><button class="btn btn-primary btn-lg" type="submit">${icon("check")}সেটিংস সংরক্ষণ করুন</button></div></form>
+      <div class="sticky-save"><button class="btn btn-primary btn-lg" type="submit">${icon("check")}সেটিংস সংরক্ষণ করুন</button></div></form>` : ""}
       ${store.MODE === "firebase"
         ? `<section class="panel"><h3>অ্যাডমিন অ্যাকাউন্ট</h3><p>লগইন: <b>${esc(USER.email)}</b>। নতুন অ্যাডমিন যোগ করতে Firebase Console → Authentication → Add user, তারপর তার UID দিয়ে Firestore-এ <code>users/{UID}</code> ডকুমেন্টে <code>role: "admin"</code> যোগ করুন।</p></section>`
         : ""}
@@ -1127,38 +1141,42 @@ const VIEWS = {
             <label>বর্তমান পাসওয়ার্ড<input type="password" name="current" required autocomplete="current-password"></label>
             <label>নতুন পাসওয়ার্ড<input type="password" name="pw" required minlength="8" autocomplete="new-password"></label>
             <div class="full form-actions"><button class="btn btn-primary">পাসওয়ার্ড পরিবর্তন</button></div></form></section>`}
-      ${store.MODE === "api" ? `<section class="panel"><h3>অ্যাডমিন ব্যবহারকারী</h3><p class="muted small">যাঁরা অ্যাডমিন পোর্টালে লগইন করতে পারবেন। প্রত্যেকের আলাদা অ্যাকাউন্ট দিন।</p><div class="table-wrap" id="userTbl"><div class="loading">লোড হচ্ছে…</div></div>
+      ${store.MODE === "api" ? `<section class="panel" id="totpPanel"><h3>দুই-ধাপের লগইন (2FA)</h3><div id="totpBody"></div></section>` : ""}
+      ${store.MODE === "api" && sup ? `<section class="panel"><h3>অ্যাডমিন ব্যবহারকারী</h3><p class="muted small">যাঁরা অ্যাডমিন পোর্টালে লগইন করতে পারবেন। প্রত্যেকের আলাদা অ্যাকাউন্ট দিন। <b>প্রধান অ্যাডমিন</b> সব কিছু করতে পারেন; <b>স্টাফ</b> দৈনন্দিন কাজ (নোটিশ, ফলাফল, ভর্তি, শিক্ষার্থী, ফি ইত্যাদি) করতে পারেন, কিন্তু সেটিংস, ব্যবহারকারী, ব্যাকআপ পুনরুদ্ধার ও অ্যাক্টিভিটি লগ দেখতে পারেন না।</p><div class="table-wrap" id="userTbl"><div class="loading">লোড হচ্ছে…</div></div>
           <h4 style="margin-top:18px">নতুন অ্যাডমিন যোগ করুন</h4><form id="userForm" class="form-grid">
             <label>নাম<input name="name" maxlength="120"></label>
             <label>ইউজারনেম *<input name="username" required pattern="[A-Za-z0-9._@\\-]{3,60}" title="ইংরেজি অক্ষর, সংখ্যা, . _ - @ (৩–৬০ অক্ষর)" autocapitalize="none"></label>
             <label>পাসওয়ার্ড * <small class="help">কমপক্ষে ৮ অক্ষর</small><input name="password" type="password" required minlength="8" autocomplete="new-password"></label>
+            <label>ভূমিকা<select name="role"><option value="staff">স্টাফ</option><option value="admin">প্রধান অ্যাডমিন</option></select></label>
             <div class="form-actions" style="align-self:end"><button class="btn btn-primary">${icon("plus")}যোগ করুন</button></div></form></section>` : ""}`;
     const form = $("#setForm");
-    bindFileFields(form, "settings");
-    form.addEventListener("submit", async e => {
+    if (form) bindFileFields(form, "settings");
+    form?.addEventListener("submit", async e => {
       e.preventDefault(); if (!form.reportValidity()) return;
       const d = readForm(form, all);
       d.admissionRequired = Object.fromEntries($$("[data-req]", form).map(c => [c.dataset.req, c.checked]));
       try { await store.saveSettings(d); S = await store.getSettings(true); toast("সেটিংস সংরক্ষিত হয়েছে"); } catch (err) { toast(err.message, "err"); }
     });
     $("#pwForm")?.addEventListener("submit", async e => { e.preventDefault(); const f = e.target; try { await store.changePassword(f.current.value, f.pw.value); f.reset(); toast("পাসওয়ার্ড পরিবর্তন হয়েছে"); } catch (err) { toast(err.message, "err"); } });
-    if (store.MODE === "api") {
+    if (store.MODE === "api") drawTotp();
+    if (store.MODE === "api" && sup) {
       const drawUsers = async () => {
         const list = await store.users.list();
-        $("#userTbl").innerHTML = `<table class="table"><thead><tr><th>নাম</th><th>ইউজারনেম</th><th>যোগ করা হয়েছে</th><th class="act"></th></tr></thead><tbody>${list.map(u => `<tr><td>${esc(u.name || "—")}</td><td><code>${esc(u.username)}</code>${u.username === USER.email ? ` <span class="badge ok">আপনি</span>` : ""}</td><td>${fmtDate(Number(u.created_at))}</td><td class="act">${u.username === USER.email ? "" : `<button class="btn btn-sm btn-ghost" data-reset="${u.id}">পাসওয়ার্ড রিসেট</button> <button class="icon-btn danger" data-udel="${u.id}" title="মুছুন">${icon("trash")}</button>`}</td></tr>`).join("")}</tbody></table>`;
+        $("#userTbl").innerHTML = `<table class="table"><thead><tr><th>নাম</th><th>ইউজারনেম</th><th>ভূমিকা</th><th>2FA</th><th>যোগ করা হয়েছে</th><th class="act"></th></tr></thead><tbody>${list.map(u => `<tr><td>${esc(u.name || "—")}</td><td><code>${esc(u.username)}</code>${u.username === USER.email ? ` <span class="badge ok">আপনি</span>` : ""}</td><td>${roleLbl(u.role)}</td><td>${Number(u.totp) ? `<span class="badge ok">চালু</span>` : `<span class="muted">—</span>`}</td><td>${fmtDate(Number(u.created_at))}</td><td class="act">${u.username === USER.email ? "" : `<button class="btn btn-sm btn-ghost" data-role="${u.id}" data-to="${u.role === "admin" ? "staff" : "admin"}">${u.role === "admin" ? "স্টাফ করুন" : "প্রধান অ্যাডমিন করুন"}</button> <button class="btn btn-sm btn-ghost" data-reset="${u.id}">পাসওয়ার্ড রিসেট</button> <button class="icon-btn danger" data-udel="${u.id}" title="মুছুন">${icon("trash")}</button>`}</td></tr>`).join("")}</tbody></table>`;
       };
       await drawUsers();
       $("#userTbl").addEventListener("click", async e => {
         const b = e.target.closest("button"); if (!b) return;
         try {
           if (b.dataset.udel && confirmDel("এই অ্যাডমিন অ্যাকাউন্ট")) { await store.users.remove(Number(b.dataset.udel)); toast("মুছে ফেলা হয়েছে"); }
-          if (b.dataset.reset) { const pw = prompt("নতুন পাসওয়ার্ড দিন (কমপক্ষে ৮ অক্ষর):"); if (!pw) return; await store.users.resetPassword(Number(b.dataset.reset), pw); toast("পাসওয়ার্ড রিসেট হয়েছে"); }
+          if (b.dataset.reset) { const pw = prompt("নতুন পাসওয়ার্ড দিন (কমপক্ষে ৮ অক্ষর)। রিসেট করলে তাঁর দুই-ধাপের লগইনও বন্ধ হবে:"); if (!pw) return; await store.users.resetPassword(Number(b.dataset.reset), pw); toast("পাসওয়ার্ড রিসেট হয়েছে"); }
+          if (b.dataset.role) { await store.users.setRole(Number(b.dataset.role), b.dataset.to); toast("ভূমিকা পরিবর্তন হয়েছে"); }
           await drawUsers();
         } catch (err) { toast(err.message, "err"); }
       });
       $("#userForm").addEventListener("submit", async e => {
         e.preventDefault(); const f = e.target;
-        try { await store.users.add(f.username.value.trim(), f.password.value, f.name.value.trim()); f.reset(); toast("অ্যাডমিন যোগ হয়েছে"); await drawUsers(); } catch (err) { toast(err.message, "err"); }
+        try { await store.users.add(f.username.value.trim(), f.password.value, f.name.value.trim(), f.role.value); f.reset(); toast("অ্যাডমিন যোগ হয়েছে"); await drawUsers(); } catch (err) { toast(err.message, "err"); }
       });
     }
   },
@@ -1167,16 +1185,84 @@ const VIEWS = {
   async backup() {
     view().innerHTML = `
       <section class="panel"><h3>ব্যাকআপ ডাউনলোড</h3><p>সকল তথ্য (নোটিশ, ফলাফল, শিক্ষার্থী, ভর্তি আবেদন, সেটিংস ইত্যাদি) একটি JSON ফাইলে ডাউনলোড করুন। নিয়মিত ব্যাকআপ রাখুন।</p><button class="btn btn-primary" id="bExp">ব্যাকআপ ডাউনলোড</button></section>
-      <section class="panel"><h3>ব্যাকআপ থেকে পুনরুদ্ধার</h3><p>পূর্বে ডাউনলোড করা ব্যাকআপ ফাইল থেকে তথ্য ফিরিয়ে আনুন। একই আইডির তথ্য প্রতিস্থাপিত হবে। Firebase থেকে নিজস্ব সার্ভারে (PHP হোস্টিং) তথ্য স্থানান্তরের জন্যও এটি ব্যবহার করা যায়।</p><input type="file" id="bFile" accept=".json,application/json"> <button class="btn btn-ghost" id="bImp">পুনরুদ্ধার করুন</button></section>
+      ${USER.isSuper || store.MODE !== "api" ? `<section class="panel"><h3>ব্যাকআপ থেকে পুনরুদ্ধার</h3><p>পূর্বে ডাউনলোড করা ব্যাকআপ ফাইল থেকে তথ্য ফিরিয়ে আনুন। একই আইডির তথ্য প্রতিস্থাপিত হবে। Firebase থেকে নিজস্ব সার্ভারে (PHP হোস্টিং) তথ্য স্থানান্তরের জন্যও এটি ব্যবহার করা যায়।</p><input type="file" id="bFile" accept=".json,application/json"> <button class="btn btn-ghost" id="bImp">পুনরুদ্ধার করুন</button></section>` : `<section class="panel"><p class="muted">ব্যাকআপ থেকে পুনরুদ্ধার শুধু প্রধান অ্যাডমিন করতে পারেন।</p></section>`}
 `;
     $("#bExp").onclick = async () => { const d = await store.exportAll(); downloadFile(`madrasha-backup-${new Date().toISOString().slice(0, 10)}.json`, JSON.stringify(d, null, 1), "application/json"); };
-    $("#bImp").onclick = async () => {
+    if ($("#bImp")) $("#bImp").onclick = async () => {
       const f = $("#bFile").files[0]; if (!f) return toast("ফাইল বাছাই করুন", "err");
       if (!confirm("ব্যাকআপ থেকে তথ্য পুনরুদ্ধার করবেন?")) return;
       try { const n = await store.importAll(JSON.parse(await f.text())); toast(`${bnNum(n)}টি রেকর্ড পুনরুদ্ধার হয়েছে`); } catch (err) { toast("ব্যর্থ: " + err.message, "err"); }
     };
+  },
+
+  // ----------------------------------------------------------------- Activity log (main admin)
+  async activity() {
+    const ACT = {
+      login: ["লগইন সফল", "ok"], login_failed: ["ভুল লগইন চেষ্টা", "no"], setup: ["অ্যাকাউন্ট সেটআপ/পুনরুদ্ধার", "warn"],
+      create: ["যোগ", "ok"], edit: ["পরিবর্তন", ""], delete: ["মুছে ফেলা", "no"], bulk_save: ["একসাথে সংরক্ষণ", ""],
+      upload: ["ফাইল আপলোড", ""], delete_file: ["ফাইল মুছে ফেলা", "no"], public_admission: ["অনলাইন ভর্তি আবেদন", "ok"], spam_blocked: ["স্প্যাম আটকানো", "warn"],
+      password_change: ["নিজের পাসওয়ার্ড পরিবর্তন", "warn"], password_reset: ["পাসওয়ার্ড রিসেট", "warn"],
+      user_add: ["ব্যবহারকারী যোগ", "warn"], user_delete: ["ব্যবহারকারী মুছে ফেলা", "no"], user_role: ["ভূমিকা পরিবর্তন", "warn"],
+      totp_on: ["2FA চালু", "ok"], totp_off: ["2FA বন্ধ", "warn"], portal_reset: ["পোর্টাল পাসওয়ার্ড রিসেট", "warn"], portal_disable: ["পোর্টাল বন্ধ", "warn"]
+    };
+    const sec = Object.fromEntries(SECTIONS.map(([k, , t]) => [k, t]));
+    const colLbl = c => c ? esc(String(c).split(",").map(x => sec[x] || x).join(", ")) : "";
+    let rows = [], more = true;
+    view().innerHTML = `<section class="panel"><p class="muted small">কে, কখন, কী করেছেন — শেষ এক বছরের তথ্য রাখা হয়। সন্দেহজনক কিছু দেখলে সংশ্লিষ্ট অ্যাকাউন্টের পাসওয়ার্ড রিসেট করুন।</p>
+      <div class="form-grid" style="margin-bottom:12px"><label>খুঁজুন<input id="actQ" placeholder="ইউজারনেম, কাজ বা বিষয়"></label></div>
+      <div class="table-wrap" id="actTbl"><div class="loading">লোড হচ্ছে…</div></div>
+      <div class="btn-row" style="margin-top:12px"><button class="btn btn-ghost" id="actMore" hidden>আরও দেখুন</button></div></section>`;
+    const draw = () => {
+      const q = $("#actQ").value.trim().toLowerCase();
+      const list = rows.filter(r => !q || [r.username, r.action, (ACT[r.action] || [])[0], r.col, r.doc, r.info].join(" ").toLowerCase().includes(q));
+      $("#actTbl").innerHTML = list.length ? `<table class="table"><thead><tr><th>সময়</th><th>ব্যবহারকারী</th><th>কাজ</th><th>বিষয়</th><th>বিস্তারিত</th><th>IP</th></tr></thead><tbody>${list.map(r => {
+        const a = ACT[r.action] || [r.action, ""];
+        return `<tr><td><small>${esc(new Date(Number(r.at)).toLocaleString("bn-BD"))}</small></td><td>${r.username ? `<code>${esc(r.username)}</code>` : `<span class="muted">দর্শক</span>`}</td><td><span class="badge ${a[1]}">${esc(a[0])}</span></td><td>${colLbl(r.col)}${r.doc ? `<br><small class="muted">${esc(r.doc)}</small>` : ""}</td><td><small>${esc(r.info || "")}</small></td><td><small class="muted">${esc(r.ip || "")}</small></td></tr>`;
+      }).join("")}</tbody></table>` : `<div class="empty">কোনো তথ্য নেই</div>`;
+      $("#actMore").hidden = !more;
+    };
+    const load = async () => {
+      const got = await store.auditLog(rows.length ? rows[rows.length - 1].id : 0) || [];
+      rows = rows.concat(got); more = got.length >= 300; draw();
+    };
+    $("#actQ").addEventListener("input", draw);
+    $("#actMore").onclick = () => load().catch(err => toast(err.message, "err"));
+    await load();
   }
 };
+
+// ===================================================================== Two-step login (own server)
+async function drawTotp() {
+  const box = $("#totpBody"); if (!box) return;
+  if (USER.totp) {
+    box.innerHTML = `<p><span class="badge ok">চালু আছে</span> লগইনের সময় পাসওয়ার্ডের পরে মোবাইলের Authenticator অ্যাপের ৬ সংখ্যার কোড লাগে।</p>
+      <form id="totpOff" class="form-grid"><label>বন্ধ করতে পাসওয়ার্ড দিন<input type="password" name="password" required autocomplete="current-password"></label>
+      <div class="form-actions" style="align-self:end"><button class="btn btn-ghost">দুই-ধাপের লগইন বন্ধ করুন</button></div></form>`;
+    $("#totpOff").addEventListener("submit", async e => {
+      e.preventDefault();
+      try { await store.totp.disable(e.target.password.value); USER.totp = false; toast("দুই-ধাপের লগইন বন্ধ হয়েছে"); drawTotp(); } catch (err) { toast(err.message, "err"); }
+    });
+    return;
+  }
+  box.innerHTML = `<p class="muted small">চালু করলে কেউ পাসওয়ার্ড জেনে গেলেও আপনার মোবাইল ছাড়া লগইন করতে পারবে না। মোবাইলে <b>Google Authenticator</b> বা <b>Microsoft Authenticator</b> অ্যাপ লাগবে। মোবাইল হারালে প্রধান অ্যাডমিন পাসওয়ার্ড রিসেট করে দিলে এটি বন্ধ হয়ে যাবে।</p>
+    <button class="btn btn-primary" id="totpStart">চালু করুন</button>`;
+  $("#totpStart").onclick = async () => {
+    try {
+      const r = await store.totp.begin();
+      const key = r.secret.replace(/(.{4})/g, "$1 ").trim();
+      box.innerHTML = `<ol class="small" style="padding-inline-start:20px;line-height:1.8">
+          <li>মোবাইলে Authenticator অ্যাপ খুলে <b>+</b> → <b>Enter a setup key</b> (সেটআপ কী লিখুন) বাছুন।</li>
+          <li>Account name: <code>${esc(USER.email)}</code>, Key: <code style="user-select:all;word-break:break-all">${esc(key)}</code> (Time based)।<br><a class="link" href="${esc(r.uri)}">এই মোবাইলেই অ্যাপ থাকলে এখানে চাপুন</a></li>
+          <li>অ্যাপে যে ৬ সংখ্যার কোড দেখাচ্ছে সেটি নিচে লিখুন।</li></ol>
+        <form id="totpOn" class="form-grid"><label>৬ সংখ্যার কোড<input name="code" required inputmode="numeric" autocomplete="one-time-code" pattern="[0-9০-৯ ]{6,7}" maxlength="7"></label>
+        <div class="form-actions" style="align-self:end"><button class="btn btn-primary">যাচাই করে চালু করুন</button></div></form>`;
+      $("#totpOn").addEventListener("submit", async e => {
+        e.preventDefault();
+        try { await store.totp.enable(e.target.code.value); USER.totp = true; toast("দুই-ধাপের লগইন চালু হয়েছে"); drawTotp(); } catch (err) { toast(err.message, "err"); }
+      });
+    } catch (err) { toast(err.message, "err"); }
+  };
+}
 
 // ===================================================================== Results editor
 const toResultRows = (cls, group) => subjectsFor(S, cls, group).map(s => ({ code: s.code, subject: s.name, subjectEn: s.nameEn, full: s.full, pass: s.pass, marks: "" }));
