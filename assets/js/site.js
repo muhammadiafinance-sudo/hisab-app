@@ -1,5 +1,5 @@
 // Public website: shared layout + page-specific behaviour.
-import { $, $$, esc, safeUrl, bnNum, fmtDate, CLASSES, GROUPS, BANKS, RELATIONS, joinAddress, EXAMS, NOTICE_CATS, computeResult, ADM_REQ_FIELDS, admRequired, toast, modal, avatar, LOGO_SVG, icon, hydrateIcons, monthShort } from "./common.js";
+import { pageUrl, $, $$, esc, safeUrl, bnNum, fmtDate, CLASSES, GROUPS, BANKS, RELATIONS, joinAddress, EXAMS, NOTICE_CATS, computeResult, ADM_REQ_FIELDS, admRequired, toast, modal, avatar, LOGO_SVG, icon, hydrateIcons, monthShort } from "./common.js";
 import { initLang, setLang, isEn, translatePage, tr, L } from "./i18n.js";
 import { DEFAULT_SETTINGS, DEFAULT_SETTINGS_EN } from "./config.js";
 import * as store from "./store.js";
@@ -95,7 +95,7 @@ const errBox = e => { console.error(e); return empty("তথ্য লোড ক
 const isImg = u => u.startsWith("data:image") || /\.(png|jpe?g|webp|gif)(\?|$)/i.test(u);
 function showNotice(x) {
   const u = safeUrl(x.fileUrl);
-  const link = new URL("notices.html?id=" + encodeURIComponent(x.id || ""), location.href).href;
+  const link = pageUrl("notices.html?id=" + encodeURIComponent(x.id || "")).href;
   const m = modal(`<article class="nv">
     <header class="nv-head"><span class="chip">${esc(x.category || "সাধারণ")}</span><span class="nv-date">${icon("calendar", "sm")}${fmtDate(x.createdAt)}</span></header>
     <h2 class="modal-title nv-title">${esc(x.title)}</h2>
@@ -148,7 +148,7 @@ function printNotice(x) {
 ${x.body ? `<div class="body">${esc(x.body)}</div>` : ""}
 ${u ? `<div class="att">${isImg(u) ? `<img src="${esc(abs)}" alt="">` : `<p>${T("সংযুক্তি")}: ${esc(abs.startsWith("data:") ? T("ওয়েবসাইটে দেখুন") : abs)}</p>`}</div>` : ""}
 ${signed ? "" : `<div class="sign"><div>${S.principalName ? esc(S.principalName) + "<br>" : ""}${esc(S.principalTitle || L("অধ্যক্ষ", "Principal"))}<br>${esc(S.nameBn)}</div></div>`}
-<footer class="foot"${signed ? ' style="margin-top:auto"' : ""}><span>${esc(location.host ? new URL("notices.html", location.href).href : "")}</span><span>${T("প্রিন্টের তারিখ")}: ${fmtDate(Date.now())}</span></footer>
+<footer class="foot"${signed ? ' style="margin-top:auto"' : ""}><span>${esc(location.host ? pageUrl("notices.html").href : "")}</span><span>${T("প্রিন্টের তারিখ")}: ${fmtDate(Date.now())}</span></footer>
 </div><script>(document.fonts ? document.fonts.ready : Promise.resolve()).then(() => { const im = [...document.images].filter(i => !i.complete); Promise.all(im.map(i => new Promise(r => { i.onload = i.onerror = r; }))).then(() => setTimeout(() => window.print(), 150)); });<\/script></body></html>`);
   w.document.close();
 }
@@ -285,7 +285,7 @@ const pages = {
         if (!r || !r.published) { out.innerHTML = empty("এই তথ্যের সঙ্গে মিলে এমন কোনো প্রকাশিত ফলাফল পাওয়া যায়নি। শ্রেণি, পরীক্ষা, সাল ও রোল যাচাই করুন।"); return; }
         out.innerHTML = marksheet(r);
         $("[data-print-sheet]", out).onclick = () => printSheets([r], S);
-        const link = new URL("results.html", location.href); link.search = new URLSearchParams({ year: r.year, exam: r.exam, className: r.className, roll: r.roll });
+        const link = pageUrl("results.html"); link.search = new URLSearchParams({ year: r.year, exam: r.exam, className: r.className, roll: r.roll });
         history.replaceState(null, "", link.pathname + link.search);
         $("[data-copy-link]", out).onclick = async e => {
           try { if (navigator.share && matchMedia("(pointer:coarse)").matches) await navigator.share({ title: document.title, url: link.href }); else { await navigator.clipboard.writeText(link.href); toast(L("লিংক কপি হয়েছে", "Link copied")); } }

@@ -1,5 +1,20 @@
 // Shared constants and helpers used by the public site and admin portal.
 import { getLang } from "./i18n.js";
+
+// Clean page addresses: siamcsbd.com/admission instead of /admission.html. The web server
+// (.htaccess on the PHP host; GitHub Pages does it by itself) serves X.html for /X.
+// Local test servers cannot, so they keep the .html form.
+const LOCAL_HOST = typeof location !== "undefined" && /^(localhost|127\.0\.0\.1)$/i.test(location.hostname);
+const tidy = p => p.replace(/(^|\/)index\.html$/, "$1").replace(/\.html$/, "");
+/** Absolute URL of a site page, e.g. pageUrl("results.html") → https://…/results */
+export function pageUrl(name) {
+  const u = new URL(name, location.href);
+  if (!LOCAL_HOST) u.pathname = tidy(u.pathname);
+  return u;
+}
+if (typeof location !== "undefined" && !LOCAL_HOST && /\.html$/.test(location.pathname))
+  try { history.replaceState(history.state, "", tidy(location.pathname) + location.search + location.hash); } catch { }
+
 export const $ = (s, r = document) => r.querySelector(s);
 export const $$ = (s, r = document) => [...r.querySelectorAll(s)];
 export const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));

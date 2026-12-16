@@ -5,7 +5,7 @@
 // Dues are created in bulk (one class or all classes, for a month / exam) or one by one.
 // Cash collected at the office is recorded here, with a printable receipt. Online
 // payments (student portal, own server only) are marked paid by the server itself.
-import { $, $$, esc, bnNum, fmtDate, CLASSES, EXAMS, toast, modal, icon, emptyState } from "./common.js";
+import { pageUrl, $, $$, esc, bnNum, fmtDate, CLASSES, EXAMS, toast, modal, icon, emptyState } from "./common.js";
 import * as store from "./store.js";
 
 export const FEE_CATS = ["ভর্তি ফি", "মাসিক বেতন", "পরীক্ষা ফি", "অন্যান্য ফি"];
@@ -279,7 +279,7 @@ export async function studentFeesBox(box, x, S) {
 
 /** The login slip handed to the student / guardian (the password is shown only here). */
 function printSlip(x, r, S) {
-  const url = new URL("portal.html", location.href).href;
+  const url = pageUrl("portal.html").href;
   const m = modal(`<h2 class="modal-title">পোর্টাল লগইন তথ্য</h2>
     <p>এই তথ্য শিক্ষার্থী/অভিভাবককে দিন। পাসওয়ার্ডটি আর দেখা যাবে না — প্রিন্ট করুন বা লিখে রাখুন। প্রথম লগইনে পাসওয়ার্ড বদলাতে হবে।</p>
     <table class="table kv"><tr><th>শিক্ষার্থী</th><td>${esc(x.name)}</td></tr><tr><th>লগইন আইডি</th><td><b>${esc(r.sid)}</b></td></tr><tr><th>পাসওয়ার্ড</th><td><b class="pw-show">${esc(r.password)}</b></td></tr><tr><th>ঠিকানা</th><td>${esc(url)}</td></tr></table>

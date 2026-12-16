@@ -41,7 +41,7 @@ async function detect() {
 // Public pages show the last copy of public data instantly (stale-while-revalidate):
 // the saved copy renders at once and a fresh copy is fetched for the next view.
 // The admin portal always reads live data, and any admin write clears the saved copies.
-const PUBLIC_PAGE = typeof location !== "undefined" && !/admin\.html$/.test(location.pathname);
+const PUBLIC_PAGE = typeof location !== "undefined" && !/\/admin(\.html)?$/.test(location.pathname);
 const CK = "siam_c_";
 function swr(key, fetcher) {
   if (!PUBLIC_PAGE) return fetcher();
