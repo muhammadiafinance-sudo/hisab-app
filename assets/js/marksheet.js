@@ -1,7 +1,7 @@
 // Result sheet (marksheet): one design used on screen, in the admin panel and
 // for printing. Printing always produces exactly one A4 page per student — if a
 // sheet has many subjects the text is shrunk step by step until it fits.
-import { esc, bnNum, fmtDate, computeResult, GRADE_SCALE, LOGO_SVG } from "./common.js";
+import { pageUrl, esc, bnNum, fmtDate, computeResult, GRADE_SCALE, LOGO_SVG } from "./common.js";
 import { tr, trHTML, L, isEn } from "./i18n.js";
 
 const FONTS = "https://fonts.googleapis.com/css2?family=Noto+Sans:wght@400;500;600;700&family=Noto+Serif+Bengali:wght@400;500;600;700&display=swap";
@@ -86,7 +86,7 @@ tr.f .rs-grade{background:#fde8e6;color:#b42318}
 
 function verifyUrl(r) {
   try {
-    const u = new URL("results.html", location.href.replace(/admin\.html.*$/, ""));
+    const u = pageUrl("results.html");
     u.search = new URLSearchParams({ year: r.year, exam: r.exam, className: r.className, roll: r.roll });
     return u.href;
   } catch { return ""; }

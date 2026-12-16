@@ -4,6 +4,11 @@
   RewriteEngine On
   RewriteRule (^|/)\.(?!well-known/) - [F,L]
   RewriteRule ^(README\.md|firebase\.json|firestore\.rules|storage\.rules)$ - [F,L]
+  # Clean page addresses: /admission serves admission.html (the pages show the short form).
+  RewriteCond %{REQUEST_FILENAME} !-f
+  RewriteCond %{REQUEST_FILENAME} !-d
+  RewriteCond %{DOCUMENT_ROOT}/$1.html -f
+  RewriteRule ^([a-z0-9-]+)$ $1.html [L]
 </IfModule>
 Options -Indexes
 ErrorDocument 404 /404.html
