@@ -472,6 +472,7 @@ const pages = {
       const data = Object.fromEntries(new FormData(f));
       if (same) $$("#perWrap input, #perWrap select").forEach(el => { el.disabled = true; });
       for (const k of ["photo", "agree", "birthCertDoc", "fatherNidDoc", "motherNidDoc"]) delete data[k];
+      for (const k of Object.keys(data)) if (k.startsWith("_") || k.startsWith("cf-")) delete data[k];
       Object.keys(data).forEach(k => data[k] = String(data[k]).trim().slice(0, 600));
       for (const k of ["birthReg", "fatherNid", "motherNid", "prePostCode", "perPostCode"]) data[k] = toLatin(data[k] || "").replace(/\D/g, "");
       data.sameAddress = same ? "1" : ""; data.stipend = E.stipend.checked ? "1" : ""; data.stipendOwn = E.stipendOwn.checked ? "1" : "";
@@ -521,8 +522,10 @@ const pages = {
       preview();
     });
 
+    const guard = spamGuard(f);
     const send = async () => {
       const btn = f.querySelector("[type=submit]"); btn.disabled = true;
+      if (guard.trapped()) { btn.disabled = false; return; }
       const alpha = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789", rnd = crypto.getRandomValues(new Uint8Array(7));
       const id = "SIAM" + String(new Date().getFullYear()).slice(2) + "-" + [...rnd].map(b => alpha[b % alpha.length]).join("");
       try {
@@ -538,7 +541,7 @@ const pages = {
         btn.textContent = tr("জমা হচ্ছে…");
         const data = collect();
         const rec = { ...data, ...files, photo, session: String(S.admissionSession), status: "Pending", adminNote: "", createdAt: Date.now() };
-        await store.submitAdmission(id, rec);
+        await store.submitAdmission(id, { ...rec, ...guard.extra() });
         $("#admDone").hidden = false; f.hidden = true;
         $("#admDone").innerHTML = `<div class="success-card"><div class="big-check">${icon("check")}</div><h2>আবেদন সফলভাবে জমা হয়েছে</h2>
           <p>আপনার ট্র্যাকিং আইডি সংরক্ষণ করুন:</p><div class="tracking">${id}</div>
@@ -550,6 +553,7 @@ const pages = {
       } catch (err) {
         console.error(err);
         toast(err.message && !/permission|insufficient/i.test(err.message) ? err.message : "আবেদন জমা হয়নি। আবার চেষ্টা করুন।", "err");
+        guard.reset();
         btn.disabled = false; btn.textContent = tr("আবেদন জমা দিন");
       }
     };
@@ -616,17 +620,46 @@ const pages = {
     $("#cEmail").innerHTML = S.email ? `<a href="mailto:${esc(S.email)}">${esc(S.email)}</a>` : "—";
     const m = safeUrl(S.mapEmbed);
     if (m && /^https:\/\/(www\.)?google\.[a-z.]+\/maps\/embed/.test(m)) $("#map").innerHTML = `<iframe src="${esc(m)}" loading="lazy" referrerpolicy="no-referrer-when-downgrade" title="মানচিত্র"></iframe>`;
-    const f = $("#contactForm");
+    const f = $("#contactForm"), guard = spamGuard(f);
     f.addEventListener("submit", async e => {
       e.preventDefault(); if (!f.reportValidity()) return;
       const d = Object.fromEntries(new FormData(f)); Object.keys(d).forEach(k => d[k] = String(d[k]).trim().slice(0, 2000));
+      for (const k of Object.keys(d)) if (k.startsWith("_") || k.startsWith("cf-")) delete d[k];
+      if (guard.trapped()) { f.reset(); toast("আপনার বার্তা পাঠানো হয়েছে। ধন্যবাদ!"); return; }
       const b = f.querySelector("[type=submit]"); b.disabled = true;
-      try { await store.add("messages", { ...d, status: "New", createdAt: Date.now() }); f.reset(); toast("আপনার বার্তা পাঠানো হয়েছে। ধন্যবাদ!"); }
-      catch (err) { console.error(err); toast("বার্তা পাঠানো যায়নি", "err"); }
+      try { await store.add("messages", { ...d, ...guard.extra(), status: "New", createdAt: Date.now() }); f.reset(); guard.reset(); toast("আপনার বার্তা পাঠানো হয়েছে। ধন্যবাদ!"); }
+      catch (err) { console.error(err); toast(err.status === 429 || err.status === 400 ? err.message : "বার্তা পাঠানো যায়নি", "err"); guard.reset(); }
       b.disabled = false;
     });
   }
 };
+
+// ---------------------------------------------------------------- Spam protection
+/** Public forms: a hidden trap field that people never see (bots fill it in) and, when
+ *  the own server has Cloudflare Turnstile set up, the "I am human" check. */
+function spamGuard(form) {
+  const trap = document.createElement("div");
+  trap.setAttribute("aria-hidden", "true");
+  trap.style.cssText = "position:absolute;left:-10000px;top:auto;width:1px;height:1px;overflow:hidden";
+  trap.innerHTML = `<label>Leave this empty<input type="text" name="_hp" tabindex="-1" autocomplete="off"></label>`;
+  form.append(trap);
+  const hp = trap.querySelector("input");
+  let wid = null;
+  if (store.TURNSTILE && store.MODE === "api") {
+    const box = document.createElement("div");
+    box.className = "ts-box"; box.style.margin = "10px 0";
+    const at = form.querySelector("[type=submit]");
+    (at?.closest(".form-actions, .btn-row, .adm-nav") || at || form.lastChild).before(box);
+    const draw = () => { wid = window.turnstile.render(box, { sitekey: store.TURNSTILE, language: isEn() ? "en" : "bn" }); };
+    if (window.turnstile) draw();
+    else { const sc = document.createElement("script"); sc.src = "https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit"; sc.async = true; sc.onload = draw; document.head.append(sc); }
+  }
+  return {
+    trapped: () => hp.value.trim() !== "",
+    extra: () => store.MODE === "api" ? { _hp: hp.value, ...(wid !== null ? { _ts: window.turnstile.getResponse(wid) || "" } : {}) } : {},
+    reset: () => { if (wid !== null) try { window.turnstile.reset(wid); } catch { } }
+  };
+}
 
 // ---------------------------------------------------------------- Small renderers
 function linkBtn(url, label) {

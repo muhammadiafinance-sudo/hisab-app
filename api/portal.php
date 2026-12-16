@@ -332,11 +332,13 @@ function portal_route(string $a): void
             $hash = password_hash($pw, PASSWORD_DEFAULT);
             if (portal_account($ref)) db()->prepare('UPDATE portal_users SET sid = ?, password_hash = ?, must_change = 1 WHERE student_ref = ?')->execute([$sid, $hash, $ref]);
             else db()->prepare('INSERT INTO portal_users (student_ref, sid, password_hash, must_change, created_at) VALUES (?, ?, ?, 1, ?)')->execute([$ref, $sid, $hash, now_ms()]);
+            audit('portal_reset', 'students', $ref, $sid);
             out(['sid' => $sid, 'password' => $pw]);
         }
         case 'portal_disable': {
             require_admin();
             db()->prepare('DELETE FROM portal_users WHERE student_ref = ?')->execute([id_arg('studentRef')]);
+            audit('portal_disable', 'students', id_arg('studentRef'));
             out(true);
         }
         case 'payments_log': {

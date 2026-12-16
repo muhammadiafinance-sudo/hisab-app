@@ -2,6 +2,11 @@
 # Hide the git folder, dot-files and repository files that are not part of the website.
 <IfModule mod_rewrite.c>
   RewriteEngine On
+  # Always use the secure address (https) on the real domain.
+  RewriteCond %{HTTPS} !=on
+  RewriteCond %{HTTP:X-Forwarded-Proto} !=https
+  RewriteCond %{HTTP_HOST} ^(www\.)?siamcsbd\.com$ [NC]
+  RewriteRule ^ https://%{HTTP_HOST}%{REQUEST_URI} [R=301,L]
   RewriteRule (^|/)\.(?!well-known/) - [F,L]
   RewriteRule ^(README\.md|firebase\.json|firestore\.rules|storage\.rules)$ - [F,L]
   # Clean page addresses: /admission serves admission.html (the pages show the short form).
@@ -12,3 +17,14 @@
 </IfModule>
 Options -Indexes
 ErrorDocument 404 /404.html
+
+# Browser security settings: no framing by other sites, no MIME guessing, https only,
+# no camera/microphone/location access, and a minimal referrer to other sites.
+<IfModule mod_headers.c>
+  Header always set X-Content-Type-Options "nosniff"
+  Header always set X-Frame-Options "SAMEORIGIN"
+  Header always set Referrer-Policy "strict-origin-when-cross-origin"
+  Header always set Permissions-Policy "camera=(), microphone=(), geolocation=(), payment=(), usb=()"
+  Header always set Content-Security-Policy "frame-ancestors 'self'; object-src 'none'; base-uri 'self'"
+  Header always set Strict-Transport-Security "max-age=31536000" "expr=%{HTTPS} == 'on'"
+</IfModule>

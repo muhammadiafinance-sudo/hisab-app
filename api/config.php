@@ -42,4 +42,14 @@ return [
         'store_id'   => '',
         'store_pass' => '',
     ],
+
+    // Cloudflare Turnstile — an "I am human" check on the online admission and contact
+    // forms (free: dash.cloudflare.com → Turnstile → Add widget, domain siamcsbd.com).
+    // Put both keys in api/config.local.php (not here):
+    //   'turnstile' => ['site_key' => '0x4AAA…', 'secret' => '0x4AAA…'],
+    // Leave empty to keep it off; the forms are still protected by limits and a trap field.
+    'turnstile' => [
+        'site_key' => '',
+        'secret'   => '',
+    ],
 ];
