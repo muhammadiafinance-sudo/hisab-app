@@ -6,3 +6,4 @@
   RewriteRule ^(README\.md|firebase\.json|firestore\.rules|storage\.rules)$ - [F,L]
 </IfModule>
 Options -Indexes
+ErrorDocument 404 /404.html
