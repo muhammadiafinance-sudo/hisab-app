@@ -64,6 +64,25 @@
 5. **সেটিংস** থেকে প্রতিষ্ঠানের সঠিক তথ্য (EIIN, ঠিকানা, ফোন, অধ্যক্ষের নাম ও ছবি) দিন। অন্য শিক্ষকদের জন্য সেটিংস → **অ্যাডমিন ব্যবহারকারী** থেকে আলাদা অ্যাকাউন্ট দিন।
 6. cPanel → **SSL/TLS Status** থেকে ফ্রি SSL (https) চালু করুন।
 
+### Hostinger (hPanel)-এ GitHub থেকে স্বয়ংক্রিয় আপডেট
+ফাইল হাতে আপলোড না করে GitHub থেকে সরাসরি সাইট বসানো যায়; এরপর `main` ব্রাঞ্চে প্রতিটি পরিবর্তন নিজে থেকেই সাইটে চলে যায়।
+1. hPanel → Websites → **Add website** → খালি (Empty PHP/HTML) সাইট। hPanel → **File Manager** → `public_html`-এর ভেতরের সব ফাইল মুছে ফোল্ডারটি খালি করুন (Git শুধু খালি ফোল্ডারে বসে)।
+2. hPanel → Advanced → **PHP Configuration** → PHP **8.2 বা 8.3**।
+3. hPanel → Advanced → **Git** → Repository: `https://github.com/muhammadiafinance-sudo/hisab-app.git`, Branch: `main`, Directory: খালি রাখুন → **Create**। তারপর **Deploy** চাপুন।
+4. একই পাতায় **Auto Deployment** চালু করে যে Webhook URL দেখায় তা কপি করুন → GitHub রিপোজিটরি → Settings → **Webhooks → Add webhook** → Payload URL-এ পেস্ট করুন, Content type `application/json`, শুধু *push event* → **Add webhook**।
+5. hPanel → Security → **SSL** → ফ্রি SSL চালু ও **Force HTTPS**।
+6. `https://আপনার-ডোমেইন/admin.html` → প্রথমবার সেটআপ।
+
+**গোপন সেটিংস (`api/config.local.php`):** ডাটাবেসের পাসওয়ার্ড বা পেমেন্টের চাবি কখনো GitHub-এ দেবেন না। এগুলো দরকার হলে File Manager-এ `api/config.local.php` নামে ফাইল বানিয়ে শুধু যে সেটিং বদলাবেন তা লিখুন — এটি `config.php`-এর ওপরে বসে, GitHub থেকে আপডেটে মুছে যায় না, এবং ওয়েব থেকে খোলা যায় না:
+```php
+<?php return [
+    'dsn'     => 'mysql:host=localhost;dbname=u123_madrasha;charset=utf8mb4',
+    'db_user' => 'u123_madrasha',
+    'db_pass' => 'ডাটাবেস ইউজারের পাসওয়ার্ড',
+];
+```
+কিছু না দিলে SQLite ব্যবহার হয় (কোনো সেটআপ লাগে না)। `api/data/` ও `api/uploads/` (ডাটাবেস ও আপলোড) GitHub-এর অংশ নয়, তাই আপডেটে এগুলো অক্ষত থাকে। রুটের `.htaccess` `.git` ফোল্ডার ও রিপোজিটরির অপ্রয়োজনীয় ফাইল ওয়েব থেকে লুকিয়ে রাখে।
+
 ### অ্যাডমিন লগইন
 - ইউজারনেম ও পাসওয়ার্ড আপনি নিজেই প্রথমবার সেটআপে তৈরি করবেন — কোনো ডিফল্ট পাসওয়ার্ড নেই।
 - অন্য অ্যাডমিন যোগ, মুছে ফেলা বা পাসওয়ার্ড রিসেট: সেটিংস → অ্যাডমিন ব্যবহারকারী।

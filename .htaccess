@@ -1,0 +1,8 @@
+# Used on the PHP host (Apache/LiteSpeed). GitHub Pages ignores this file.
+# Hide the git folder, dot-files and repository files that are not part of the website.
+<IfModule mod_rewrite.c>
+  RewriteEngine On
+  RewriteRule (^|/)\.(?!well-known/) - [F,L]
+  RewriteRule ^(README\.md|firebase\.json|firestore\.rules|storage\.rules)$ - [F,L]
+</IfModule>
+Options -Indexes

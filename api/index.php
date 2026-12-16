@@ -28,6 +28,9 @@ const ADMISSION_REQ_DEFAULT = ['photo' => false, 'dob' => true, 'birthReg' => tr
 const ADMISSION_REQ_FIELD = ['birthCertDoc' => 'birthCertFile', 'fatherNidDoc' => 'fatherNidFile', 'motherNidDoc' => 'motherNidFile', 'postCode' => 'prePostCode'];
 
 $CFG = require __DIR__ . '/config.php';
+// Server-only overrides (database password, payment keys…) live in config.local.php,
+// which is never committed, so a git deploy can update config.php without touching them.
+if (is_file(__DIR__ . '/config.local.php')) $CFG = array_replace_recursive($CFG, (array) require __DIR__ . '/config.local.php');
 require __DIR__ . '/portal.php';
 
 header('Content-Type: application/json; charset=utf-8');
