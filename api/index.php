@@ -270,7 +270,21 @@ function public_message(array $in): array
 
 // ===================================================================== Router
 $a = (string) ($_GET['a'] ?? '');
-if ($a === 'ping') out(['backend' => 'php', 'version' => API_VERSION]);
+if ($a === 'ping') {
+    $info = ['backend' => 'php', 'version' => API_VERSION];
+    // ?a=ping&db=1 — setup check: is the database reachable? Reports only a short reason
+    // (never the DSN, user name or password).
+    if (isset($_GET['db'])) {
+        $info['driver'] = explode(':', (string) $CFG['dsn'], 2)[0];
+        try { db(); $info['db'] = 'ok'; }
+        catch (Throwable $e) {
+            $code = preg_match('/\[(\d{4})\]/', $e->getMessage(), $m) ? (int) $m[1] : 0;
+            $info['db'] = [1044 => 'wrong_database_name_or_no_access', 1045 => 'wrong_user_or_password', 1049 => 'unknown_database_name',
+                2002 => 'cannot_connect', 2005 => 'unknown_host'][$code] ?? ('error ' . ($code ?: get_class($e)));
+        }
+    }
+    out($info);
+}
 if ($a === 'file') {
     // Admin-only download of a confidential document (opened in a new tab by the admin panel).
     if (!is_admin()) { header('Content-Type: text/plain; charset=utf-8'); http_response_code(401); exit('লগইন প্রয়োজন'); }
