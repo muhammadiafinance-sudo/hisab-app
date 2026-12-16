@@ -14,9 +14,13 @@ const MODE_KEY = "siam_mode";
 function rememberedMode() {
   try { const m = JSON.parse(localStorage.getItem(MODE_KEY)); return m && (m.mode === "api" || Date.now() - m.t < 7 * 864e5) ? m.mode : null; } catch { return null; }
 }
+// Firebase is only a fallback for the static copy (GitHub Pages, or a local test server).
+// Anywhere else the site is on its own PHP host and must never show Firebase data, even
+// when the first probe fails because the server is briefly slow.
+const FB_HOST = typeof location !== "undefined" && /(^|\.)github\.io$|^(localhost|127\.0\.0\.1)$/i.test(location.hostname);
 async function detect() {
   if (BACKEND === "firebase") return MODE = fbConfigured ? "firebase" : "none";
-  if (BACKEND === "auto" && fbConfigured && rememberedMode() === "firebase") { queueMicrotask(fb); return MODE = "firebase"; }
+  if (BACKEND === "auto" && FB_HOST && fbConfigured && rememberedMode() === "firebase") { queueMicrotask(fb); return MODE = "firebase"; }
   if (BACKEND === "auto" || BACKEND === "php") {
     try {
       const ctl = new AbortController(); const t = setTimeout(() => ctl.abort(), 5000);
@@ -28,7 +32,7 @@ async function detect() {
     if (BACKEND === "php") console.warn("PHP backend not reachable at", API_URL);
     // This browser has used this site's own PHP server before: a failed probe means the
     // server is briefly down — never switch to the old Firebase data in the meantime.
-    if (BACKEND === "auto" && rememberedMode() === "api") return MODE = "none";
+    if (BACKEND === "auto" && (!FB_HOST || rememberedMode() === "api")) return MODE = "none";
   }
   if (fbConfigured) try { localStorage.setItem(MODE_KEY, JSON.stringify({ mode: "firebase", t: Date.now() })); } catch { }
   return MODE = fbConfigured ? "firebase" : "none";
