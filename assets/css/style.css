@@ -228,8 +228,9 @@ html.menu-open body::after { content: ""; position: fixed; inset: 0; z-index: 40
 .bg-img { position: absolute; inset: 0; background-size: cover; background-position: center; opacity: 0; transform: scale(1.04); transition: opacity .8s ease, transform 9s ease-out; }
 .bg-img.on { opacity: 1; transform: scale(1); }
 .hero.has-photo .hero-bg::after { content: ""; position: absolute; inset: 0;
-  background: linear-gradient(90deg, rgba(251, 250, 246, .96) 0%, rgba(251, 250, 246, .85) 42%, rgba(251, 250, 246, .5) 74%, rgba(251, 250, 246, .22) 100%),
-              linear-gradient(0deg, rgba(251, 250, 246, .72) 0%, transparent 38%); }
+  background: linear-gradient(90deg, var(--paper) 0%, var(--paper) 44%, rgba(251, 250, 246, .45) 62%, rgba(251, 250, 246, 0) 80%); }
+/* no warm glow over the photo so it stays crisp on the right */
+.hero.has-photo::before { background: none; }
 .hero-in { position: relative; display: grid; grid-template-columns: minmax(0, 1fr); align-content: center; gap: 36px; min-height: clamp(540px, 74vh, 680px); padding: 72px 0 128px; }
 .hero-slides { display: grid; max-width: 720px; }
 .hero-slide { grid-area: 1 / 1; align-self: center; opacity: 0; transform: translateY(8px); visibility: hidden; pointer-events: none; transition: opacity .25s ease, transform .25s ease, visibility 0s .25s; }
@@ -258,7 +259,7 @@ html.menu-open body::after { content: ""; position: fixed; inset: 0; z-index: 40
 .countdown.sm b { font-size: 1.3rem; }
 @media (max-width: 760px) {
   .hero-in { min-height: 0; padding: 48px 0 140px; gap: 24px; }
-  .hero.has-photo .hero-bg::after { background: linear-gradient(180deg, rgba(251, 250, 246, .8) 0%, rgba(251, 250, 246, .9) 52%, rgba(251, 250, 246, .97) 100%); }
+  .hero.has-photo .hero-bg::after { background: linear-gradient(180deg, var(--paper) 0%, var(--paper) 50%, rgba(251, 250, 246, .78) 100%); }
   .hero-controls { bottom: 104px; }
   .hero-sub { margin-bottom: 26px; }
   .hero .btn-row .btn { flex: 1 1 auto; }
