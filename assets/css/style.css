@@ -981,11 +981,11 @@ input[type=checkbox], input[type=radio] { accent-color: var(--navy); }
 .nav-dd.active > .nav-dd-btn { color: var(--navy); font-weight: 700; }
 .nav-dd.active > .nav-dd-btn::after, .nav-dd:hover > .nav-dd-btn::after { transform: scaleX(1); }
 .nav-dd.open > .nav-dd-btn .ic { transform: rotate(180deg); }
-.nav-dd-menu { display: none; position: absolute; top: 100%; left: 0; z-index: 60; min-width: 240px; padding: 6px 0; background: #fff; border: 1px solid var(--line); border-top: 3px solid var(--gold); box-shadow: var(--shadow-md); }
+.nav-dd-menu { display: none; position: absolute; top: 100%; left: 0; z-index: 60; min-width: 240px; padding: 6px 0; background: #fff; border: 1px solid var(--line); border-radius: var(--r-lg); box-shadow: var(--shadow-md); overflow: hidden; }
 @media (hover: hover) { .nav-dd:hover > .nav-dd-menu { display: block; } .nav-dd:hover > .nav-dd-btn .ic { transform: rotate(180deg); } }
 .nav-dd.open > .nav-dd-menu { display: block; animation: menuIn .2s var(--ease); }
 .nav-dd-menu a { display: block; padding: 10px 20px; border-left: 3px solid transparent; color: var(--text-2); font-size: .95rem; white-space: nowrap; transition: color .2s ease-in-out, background-color .2s ease-in-out, border-color .2s; }
-.nav-dd-menu a:hover, .nav-dd-menu a.active { color: var(--navy); background: var(--gold-tint); border-left-color: var(--gold); }
+.nav-dd-menu a:hover, .nav-dd-menu a.active { color: var(--navy); background: var(--warm); border-left-color: transparent; }
 .nav-dd:last-of-type .nav-dd-menu { left: auto; right: 0; }
 /* inside the phone / tablet menu panel: one column, groups fold open */
 .main-nav.open { grid-template-columns: minmax(0, 1fr); }
