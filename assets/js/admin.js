@@ -1,6 +1,6 @@
 // Admin portal
 import { ADM_REQ_FIELDS, admRequired } from "./common.js";
-import { $, $$, esc, safeUrl, bnNum, fmtDate, CLASSES, GROUPS, EXAMS, NOTICE_CATS, DEFAULT_SUBJECTS, subjectsFor, normSubject, defaultPass, computeResult, toast, modal, avatar, downloadFile, toCSV, parseCSV, LOGO_SVG, icon, hydrateIcons, emptyState, BANKS, RELATIONS, onStipend, joinAddress } from "./common.js";
+import { $, $$, esc, safeUrl, bnNum, fmtDate, CLASSES, GROUPS, EXAMS, NOTICE_CATS, DEFAULT_SUBJECTS, subjectsFor, normSubject, defaultPass, computeResult, toast, modal, avatar, downloadFile, toCSV, parseCSV, LOGO_SVG, logoHtml, icon, hydrateIcons, emptyState, BANKS, RELATIONS, onStipend, joinAddress } from "./common.js";
 import * as store from "./store.js";
 import { screenSheet, printSheets } from "./marksheet.js";
 import { certificatesView } from "./certificates.js";
@@ -130,6 +130,7 @@ async function onUser(user, info = {}) {
     $("#userEmail").textContent = user.name || user.email;
     $("#userPopName").textContent = (user.email || user.name || "") + (store.MODE === "api" ? (user.isSuper ? " · প্রধান অ্যাডমিন" : " · স্টাফ") : "");
     $("#sbName").textContent = (isEn() ? S.nameEn : S.nameBn) || S.nameBn || $("#sbName").textContent;
+    { const lg = safeUrl(S.logo); if (lg) { const el = document.querySelector(".sb-logo"); if (el) { el.innerHTML = `<img src="${esc(lg)}" alt="">`; el.style.background = "transparent"; el.style.borderColor = "transparent"; } const fav = document.querySelector('link[rel="icon"]'); if (fav) fav.href = lg; } }
     buildNav(); route();
 }
 
@@ -732,7 +733,7 @@ function printIdCards(list) {
   .h{background:#162c55;color:#fff;padding:2mm;font-size:8pt;line-height:1.25}.h svg{width:9mm;height:9mm;display:block;margin:0 auto 1mm}
   .p{width:20mm;height:24mm;object-fit:cover;border:1px solid #ccc;margin:2mm auto 1mm;display:grid;place-items:center;color:#999;font-size:7pt}
   b{display:block;font-size:10pt;color:#162c55}table{margin:1mm auto;font-size:8pt;text-align:left}td{padding:0 1mm}.f{background:#d4af5a;color:#162c55;font-size:7pt;padding:1mm;margin-top:1mm}
-  </style></head><body><div class="grid">${list.map(s => `<div class="c"><div class="h">${LOGO_SVG}${esc(S.nameBn)}</div>
+  </style></head><body><div class="grid">${list.map(s => `<div class="c"><div class="h">${logoHtml(S)}${esc(S.nameBn)}</div>
   ${safeUrl(s.photoUrl) ? `<img class="p" src="${esc(safeUrl(s.photoUrl))}">` : `<div class="p">ছবি</div>`}<b>${esc(s.name)}</b>
   <table><tr><td>আইডি</td><td>: ${esc(s.studentId)}</td></tr><tr><td>শ্রেণি</td><td>: ${esc(s.className)}</td></tr><tr><td>রোল</td><td>: ${esc(s.roll)}</td></tr><tr><td>শিক্ষাবর্ষ</td><td>: ${esc(s.session)}</td></tr><tr><td>রক্ত</td><td>: ${esc(s.blood || "—")}</td></tr><tr><td>মোবাইল</td><td>: ${esc(s.guardianPhone || "—")}</td></tr></table>
   <div class="f">স্টুডেন্ট আইডি কার্ড</div></div>`).join("")}</div><script>window.onload=()=>document.fonts.ready.then(()=>window.print())<\/script></body></html>`);
@@ -1091,6 +1092,7 @@ const VIEWS = {
       ["প্রতিষ্ঠানের তথ্য", [
         { name: "nameBn", label: "প্রতিষ্ঠানের নাম (বাংলা)", required: true }, { name: "nameEn", label: "প্রতিষ্ঠানের নাম (English)", required: true },
         { name: "slogan", label: "স্লোগান" }, { name: "estd", label: "প্রতিষ্ঠার সাল" }, { name: "eiin", label: "EIIN নম্বর" }, { name: "madrasaCode", label: "মাদ্রাসা কোড" },
+        { name: "logo", label: "প্রতিষ্ঠানের লোগো", type: "file", accept: "image/*", full: true, help: "বর্গাকার ছবি (PNG/JPG)। স্বচ্ছ ব্যাকগ্রাউন্ডের PNG হলে সবচেয়ে ভালো। না দিলে ডিফল্ট লোগো থাকবে। হেডার, ফুটার, মার্কশিট ও সনদে বসবে।" },
         { name: "address", label: "ঠিকানা", full: true }, { name: "phone", label: "ফোন" }, { name: "email", label: "ইমেইল", type: "email" },
         { name: "facebook", label: "Facebook পেজ লিংক", type: "url" }, { name: "youtube", label: "YouTube লিংক", type: "url" },
         { name: "mapEmbed", label: "Google Map embed লিংক", full: true, help: "Google Maps → Share → Embed a map → src=\"…\" অংশের লিংকটি দিন (https://www.google.com/maps/embed?...)" }

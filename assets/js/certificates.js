@@ -3,7 +3,7 @@
 // one record in the private "certificates" collection. When it is handed over, the
 // receiver's details are stored on the same record. Admins can search by student name and
 // passing year to see at once whether a certificate is still here or who took it.
-import { $, $$, esc, bnNum, fmtDate, toast, modal, icon, emptyState, downloadFile, toCSV, parseCSV, LOGO_SVG } from "./common.js";
+import { $, $$, esc, bnNum, fmtDate, toast, modal, icon, emptyState, downloadFile, toCSV, parseCSV, LOGO_SVG, logoHtml } from "./common.js";
 import * as store from "./store.js";
 import { tr } from "./i18n.js";
 
@@ -339,7 +339,7 @@ h2{text-align:center;margin:2mm 0 5mm;font-size:13pt}table{width:100%;border-col
 .copy{border:1px dashed #999;padding:6mm;margin-bottom:8mm;page-break-inside:avoid}.tag{float:right;font-size:9pt;border:1px solid #162c55;color:#162c55;padding:.5mm 3mm;border-radius:3mm}
 @media print{body{padding:6mm}.np{display:none}.copy{padding:4mm;margin-bottom:5mm}.copy th,.copy td{padding:1mm 2.5mm;font-size:9.5pt}.copy .sign{margin-top:12mm}.copy .hd{margin-bottom:2mm}.copy h2{margin:1mm 0 3mm}}</style></head><body>
 <div class="np" style="text-align:center;margin-bottom:6mm"><button onclick="print()" style="font:inherit;padding:6px 18px">প্রিন্ট করুন</button></div>`;
-const PRINT_TOP = S => `<div class="hd">${LOGO_SVG}<div><h1>${esc(S.nameBn)}</h1><p>${esc(S.nameEn || "")}${S.address ? " · " + esc(S.address) : ""}${S.eiin ? " · EIIN: " + esc(S.eiin) : ""}</p></div></div>`;
+const PRINT_TOP = S => `<div class="hd">${logoHtml(S)}<div><h1>${esc(S.nameBn)}</h1><p>${esc(S.nameEn || "")}${S.address ? " · " + esc(S.address) : ""}${S.eiin ? " · EIIN: " + esc(S.eiin) : ""}</p></div></div>`;
 function openPrint(html) {
   const w = window.open("", "_blank"); if (!w) { toast("প্রিন্ট পাতা খুলতে পপ-আপ চালু করুন", "err"); return; }
   w.document.write(html + `<script>(document.fonts?document.fonts.ready:Promise.resolve()).then(()=>setTimeout(()=>print(),300))<\/script></body></html>`); w.document.close();

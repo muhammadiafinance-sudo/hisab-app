@@ -1,5 +1,5 @@
 // Public website: shared layout + page-specific behaviour.
-import { pageUrl, $, $$, esc, safeUrl, bnNum, fmtDate, CLASSES, GROUPS, BANKS, RELATIONS, joinAddress, EXAMS, NOTICE_CATS, computeResult, ADM_REQ_FIELDS, admRequired, toast, modal, avatar, LOGO_SVG, icon, hydrateIcons, monthShort } from "./common.js";
+import { pageUrl, $, $$, esc, safeUrl, bnNum, fmtDate, CLASSES, GROUPS, BANKS, RELATIONS, joinAddress, EXAMS, NOTICE_CATS, computeResult, ADM_REQ_FIELDS, admRequired, toast, modal, avatar, LOGO_SVG, icon, hydrateIcons, monthShort, logoHtml } from "./common.js";
 import { initLang, setLang, isEn, translatePage, tr, L } from "./i18n.js";
 import { DEFAULT_SETTINGS, DEFAULT_SETTINGS_EN } from "./config.js";
 import * as store from "./store.js";
@@ -18,11 +18,17 @@ function renderLayout() {
   if (head && !head.firstElementChild) head.innerHTML = headerHTML(S, page);
   $$('#site-header [data-s="nameBn"]').forEach(e => { if (e.textContent !== S.nameBn) e.textContent = S.nameBn; });
   $$('#site-header [data-s="nameEn"]').forEach(e => { if (e.textContent !== S.nameEn) e.textContent = S.nameEn; });
+  // Custom institution logo (Admin → Settings): swap the default mark and the tab icon.
+  const logoU = safeUrl(S.logo);
+  if (logoU) {
+    $$('#site-header .brand .logo').forEach(el => { el.outerHTML = `<img class="logo logo-img" src="${esc(logoU)}" alt="">`; });
+    const fav = document.querySelector('link[rel="icon"]'); if (fav) fav.href = logoU;
+  }
 
   const foot = $("#site-footer");
   if (foot) foot.innerHTML = `
   <footer class="site-footer"><div class="container footer-grid">
-    <div><a class="brand light" href="index.html">${LOGO_SVG}<span><strong>${esc(S.nameBn)}</strong><small>${esc(S.nameEn)}</small></span></a>
+    <div><a class="brand light" href="index.html">${logoHtml(S)}<span><strong>${esc(S.nameBn)}</strong><small>${esc(S.nameEn)}</small></span></a>
       <p class="muted-light">${esc(S.slogan)}</p>
       <p class="muted-light small">${S.eiin ? `EIIN: ${esc(S.eiin)}` : ""}${S.madrasaCode ? ` · ${L("মাদ্রাসা কোড", "Madrasha code")}: ${esc(S.madrasaCode)}` : ""}${S.estd ? ` · ${L("স্থাপিত", "Established")}: ${esc(bnNum(S.estd))}` : ""}</p></div>
     <div><h4 data-en="Quick links">দ্রুত লিংক</h4><ul>${NAV.slice(1, 6).map(([h, , bn, en]) => `<li><a href="${h}" data-en="${en}">${bn}</a></li>`).join("")}</ul></div>

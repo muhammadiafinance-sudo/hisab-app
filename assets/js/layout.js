@@ -1,6 +1,6 @@
 // Site header markup. Shared by site.js (in the browser) and the page generator,
 // which writes the same header into every HTML page so it shows from the first paint.
-import { esc, LOGO_SVG, icon } from "./common.js";
+import { esc, LOGO_SVG, logoHtml, icon } from "./common.js";
 
 export const NAV = [
   ["index.html", "home", "প্রথম পাতা", "Home"],
@@ -47,7 +47,7 @@ export function headerHTML(S, page) {
     <span class="tb-right"><a href="portal.html" class="tb-admin tb-portal">${icon("user", "sm")}<span data-en="Student login">শিক্ষার্থী লগইন</span></a><span class="tb-sep" aria-hidden="true"></span><a href="admin.html" class="tb-admin">${icon("lock", "sm")}<span data-en="Admin Portal">অ্যাডমিন পোর্টাল</span></a><span class="tb-sep" aria-hidden="true"></span><button class="lang-btn" id="langBtn" type="button" data-lang-toggle data-no-tr>English</button></span>
   </div></div>
   <header class="site-header"><div class="container header-in">
-    <a class="brand" href="index.html">${LOGO_SVG}<span class="brand-txt"><strong data-s="nameBn">${esc(S.nameBn)}</strong><small data-s="nameEn">${esc(S.nameEn)}</small></span></a>
+    <a class="brand" href="index.html">${logoHtml(S)}<span class="brand-txt"><strong data-s="nameBn">${esc(S.nameBn)}</strong><small data-s="nameEn">${esc(S.nameEn)}</small></span></a>
     <nav class="main-nav" id="mainNav" aria-label="প্রধান মেনু">${navHTML(page)}
       <div class="nav-extra"><a class="btn btn-gold btn-block" href="admission.html"><span data-en="Apply now">ভর্তি আবেদন</span></a><a class="nav-admin" href="portal.html">${icon("user", "sm")}<span data-en="Student login">শিক্ষার্থী লগইন</span></a><a class="nav-admin" href="admin.html">${icon("lock", "sm")}<span data-en="Admin Portal">অ্যাডমিন পোর্টাল</span></a></div>
     </nav>
