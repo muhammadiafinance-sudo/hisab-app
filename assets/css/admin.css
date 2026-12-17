@@ -1,21 +1,21 @@
 /* =====================================================================
    Admin portal — design system
-   Navy sidebar · white header · royal-blue actions · soft white cards.
+   Light sidebar · white header · gold actions · soft white cards.
    Builds on style.css; the tokens below only apply inside the portal.
    ===================================================================== */
 html:has(body.admin-body) { font-size: 106.25%; }
 .admin-body {
   --brand: #1B6FA3; --brand-hover: #052E59; --brand-dark: #052E59; --brand-deep: #041F3D;
   --brand-tint: #EAF4FB; --brand-line: #C4E0F1;
-  --side: #052E59; --side-2: #0A3B70; --side-text: #C9D6E6;
-  --subtle: #F4F4F4; --line: #E5E5E5; --line-2: #D0D0D0;
+  --side: #FFFFFF; --side-2: #F4F2EB; --side-text: #505050;
+  --subtle: #F4F2EB; --line: #E9E5DB; --line-2: #D7D2C5;
   --text: #1E1E1E; --text-2: #505050; --muted: #666666;
   --r: 4px; --r-lg: 5px;
-  --shadow: 0 1px 2px rgba(0, 0, 0, .05), 0 4px 2px -2px rgba(78, 161, 211, .55);
-  --shadow-md: 0 4px 13px -3px rgba(35, 35, 35, .28);
+  --shadow: 0 1px 2px rgba(20, 20, 20, .04);
+  --shadow-md: 0 6px 22px -12px rgba(20, 20, 20, .20);
   --ring: 0 0 0 3px rgba(78, 161, 211, .3);
   --top: 68px; --side-w: 252px;
-  background: var(--subtle); font-size: 1rem; color: var(--text);
+  background: var(--paper); font-size: 1rem; color: var(--text);
 }
 .admin-body .btn { min-height: 42px; padding: 0 18px; font-size: .9375rem; font-weight: 700; border-width: 1px; border-radius: 0; }
 .admin-body .btn-sm { min-height: 34px; padding: 0 12px; font-size: .875rem; }
@@ -31,7 +31,7 @@ html:has(body.admin-body) { font-size: 106.25%; }
 .admin-body input[type=checkbox] { min-height: 0; width: 17px; height: 17px; accent-color: var(--brand); }
 .admin-body .table { font-size: .9375rem; }
 .admin-body .table th, .admin-body .table td { padding: 12px 14px; border-color: var(--line); }
-.admin-body .table thead th { background: var(--navy); color: #fff; font-weight: 600; font-size: .8125rem; letter-spacing: .01em; }
+.admin-body .table thead th { background: var(--subtle); color: var(--muted); font-weight: 700; font-size: .8125rem; letter-spacing: .01em; text-transform: uppercase; }
 .admin-body .table tbody tr:nth-child(even) { background: transparent; }
 .admin-body .table tbody tr:hover td { background: #F7FBFE; }
 .admin-body .table-wrap { border-color: var(--line); border-radius: var(--r-lg); box-shadow: var(--shadow); }
@@ -46,7 +46,7 @@ html:has(body.admin-body) { font-size: 106.25%; }
 /* ---------------------------------------------------------------- Login / setup */
 .login-wrap { min-height: 100vh; display: grid; grid-template-columns: minmax(0, 1fr); place-items: center; padding: 32px 16px; background: radial-gradient(1200px 500px at 50% -10%, rgba(78, 161, 211, .22), transparent 70%), var(--subtle); }
 .login-card { position: relative; width: min(430px, 100%); padding: 36px 30px 30px; background: #fff; border: 1px solid var(--line); border-radius: 5px; box-shadow: var(--shadow-md); }
-.login-logo { display: grid; place-items: center; width: 56px; height: 56px; margin-bottom: 18px; border-radius: 5px; background: var(--side); }
+.login-logo { display: grid; place-items: center; width: 56px; height: 56px; margin-bottom: 18px; border-radius: 5px; background: var(--navy); }
 .login-logo .logo, .login-logo img { width: 38px; height: 38px; margin: 0; }
 .login-card h1 { margin: 0 0 4px; font-size: 1.5rem; color: var(--brand-dark); }
 .login-card > .muted { margin: 0; font-size: .9375rem; }
@@ -65,25 +65,25 @@ code { padding: 1px 6px; font-family: var(--mono); font-size: .85em; background:
 
 /* ---------------------------------------------------------------- Shell: sidebar */
 .admin-app { display: grid; grid-template-columns: var(--side-w) minmax(0, 1fr); min-height: 100vh; transition: grid-template-columns .2s var(--ease); }
-.sidebar { position: sticky; top: 0; height: 100vh; display: flex; flex-direction: column; overflow: hidden; background: var(--side); color: var(--side-text); }
-.side-brand { display: flex; align-items: center; gap: 12px; min-height: 76px; padding: 14px 16px; border-bottom: 1px solid rgba(255, 255, 255, .08); color: #fff; }
-.side-brand:hover { color: #fff; }
-.sb-logo { display: grid; place-items: center; flex: none; width: 44px; height: 44px; border-radius: 5px; background: rgba(255, 255, 255, .08); border: 1px solid rgba(255, 255, 255, .12); }
+.sidebar { position: sticky; top: 0; height: 100vh; display: flex; flex-direction: column; overflow: hidden; background: var(--side); color: var(--side-text); border-right: 1px solid var(--line); }
+.side-brand { display: flex; align-items: center; gap: 12px; min-height: 76px; padding: 14px 16px; border-bottom: 1px solid var(--line); color: var(--navy); }
+.side-brand:hover { color: var(--navy); }
+.sb-logo { display: grid; place-items: center; flex: none; width: 44px; height: 44px; border-radius: 5px; background: var(--navy); border: 1px solid var(--navy); }
 .sb-logo img { width: 32px; height: 32px; }
 .sb-name { min-width: 0; line-height: 1.3; }
 .sb-name b { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; font-size: .95rem; font-weight: 600; }
 .sb-name small { display: block; margin-top: 2px; font-size: .75rem; color: var(--side-text); opacity: .8; }
-#sideNav { flex: 1; overflow-y: auto; padding: 12px 10px; scrollbar-width: thin; scrollbar-color: rgba(255,255,255,.18) transparent; }
+#sideNav { flex: 1; overflow-y: auto; padding: 12px 10px; scrollbar-width: thin; scrollbar-color: var(--line-2) transparent; }
 #sideNav a { position: relative; display: flex; align-items: center; gap: 12px; min-height: 42px; padding: 8px 12px; margin-bottom: 2px; border-radius: 5px; color: var(--side-text); font-size: .9375rem; white-space: nowrap; transition: background-color .15s, color .15s; }
 #sideNav a .ic { flex: none; width: 20px; height: 20px; color: inherit; opacity: .85; }
-#sideNav a:hover { background: rgba(255, 255, 255, .07); color: #fff; }
+#sideNav a:hover { background: var(--subtle); color: var(--navy); }
 #sideNav a.active { background: var(--gold); color: var(--navy); font-weight: 700; box-shadow: none; }
 #sideNav a.active .ic { opacity: 1; }
 #sideNav a span { flex: 1; overflow: hidden; text-overflow: ellipsis; }
 #sideNav em { min-width: 22px; padding: 0 7px; font-style: normal; font-size: .75rem; font-weight: 700; line-height: 20px; text-align: center; color: #3B2600; background: #F5B83D; border-radius: 999px; }
 #sideNav em:empty { display: none; }
-.side-site { display: flex; align-items: center; gap: 10px; margin: 0 10px 12px; padding: 10px 12px; border-radius: 5px; border: 1px solid rgba(255, 255, 255, .12); color: var(--side-text); font-size: .875rem; white-space: nowrap; }
-.side-site:hover { color: #fff; background: rgba(255, 255, 255, .07); }
+.side-site { display: flex; align-items: center; gap: 10px; margin: 0 10px 12px; padding: 10px 12px; border-radius: 5px; border: 1px solid var(--line); color: var(--text-2); font-size: .875rem; white-space: nowrap; }
+.side-site:hover { color: var(--navy); background: var(--subtle); }
 .side-site .ic { flex: none; width: 18px; height: 18px; }
 .side-shade { position: fixed; inset: 0; z-index: 70; background: rgba(10, 24, 51, .45); }
 .side-shade[hidden] { display: none; }
@@ -202,11 +202,11 @@ html[lang="en"] .admin-lang { font-family: "Hind Siliguri", sans-serif; }
 .dash-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; }
 @media (max-width: 1000px) { .dash-grid { grid-template-columns: minmax(0, 1fr); } }
 .dpanel { display: flex; flex-direction: column; min-width: 0; overflow: hidden; background: #fff; border: 1px solid var(--line); border-radius: 5px; box-shadow: var(--shadow); }
-.dpanel > header { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 14px 20px; background: var(--side); color: #fff; }
-.dpanel h3 { display: flex; align-items: center; gap: 10px; margin: 0; font-size: 1.02rem; color: #fff; }
+.dpanel > header { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 14px 20px; background: var(--subtle); color: var(--navy); border-bottom: 1px solid var(--line); }
+.dpanel h3 { display: flex; align-items: center; gap: 10px; margin: 0; font-size: 1.02rem; color: var(--navy); }
 .dpanel h3 .ic { width: 20px; height: 20px; }
 .dpanel header a { display: inline-flex; align-items: center; gap: 6px; flex: none; font-size: .85rem; color: #C9D6F5; }
-.dpanel header a:hover { color: #fff; }
+.dpanel header a:hover { color: var(--navy); }
 .dp-body { flex: 1; padding: 10px 20px 16px; }
 .dp-note { margin: 6px 0 12px; }
 .panel { margin-bottom: 16px; padding: 22px; background: #fff; border: 1px solid var(--line); border-radius: 5px; box-shadow: var(--shadow); }
@@ -464,8 +464,8 @@ html[lang="en"] .admin-lang { font-family: "Hind Siliguri", sans-serif; }
 .cert-sibs li { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding: 8px 12px; border: 1px solid var(--line); border-radius: var(--r); background: #fff; }
 .cert-sibs .cs-t { flex: 1 1 180px; min-width: 0; display: flex; flex-direction: column; }
 /* design language: navy table heads, gold accents */
-.admin-body .table thead th, .admin-body .table thead th.sl { color: #fff; }
-.admin-body .table thead th { border-color: rgba(255, 255, 255, .12); }
+.admin-body .table thead th, .admin-body .table thead th.sl { color: var(--muted); }
+.admin-body .table thead th { border-color: var(--line); }
 .admin-body input[type=search] { border-radius: 30px; }
 .admin-body .modal-title { color: var(--navy); }
 
