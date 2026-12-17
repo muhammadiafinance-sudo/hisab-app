@@ -1,7 +1,7 @@
 // Result sheet (marksheet): one design used on screen, in the admin panel and
 // for printing. Printing always produces exactly one A4 page per student — if a
 // sheet has many subjects the text is shrunk step by step until it fits.
-import { pageUrl, esc, bnNum, fmtDate, computeResult, GRADE_SCALE, LOGO_SVG } from "./common.js";
+import { pageUrl, esc, bnNum, fmtDate, computeResult, GRADE_SCALE, LOGO_SVG, logoHtml } from "./common.js";
 import { tr, trHTML, L, isEn } from "./i18n.js";
 
 const FONTS = "https://fonts.googleapis.com/css2?family=Noto+Sans:wght@400;500;600;700&family=Noto+Serif+Bengali:wght@400;500;600;700&display=swap";
@@ -106,7 +106,7 @@ export function sheetHTML(r, S, mode = "screen") {
     <i class="rs-c tl"></i><i class="rs-c tr"></i><i class="rs-c bl"></i><i class="rs-c br"></i>
     <div class="rs-wm" aria-hidden="true">${LOGO_SVG}</div>
     <header class="rs-head">
-      ${LOGO_SVG}
+      ${logoHtml(S)}
       <div><p class="rs-bis" lang="ar">بِسْمِ اللّٰهِ الرَّحْمٰنِ الرَّحِيْمِ</p><h2 class="rs-name">${esc(S.nameBn)}</h2>${isEn() ? "" : `<p class="rs-en">${esc(S.nameEn)}</p>`}${S.address || ids ? `<p class="rs-addr">${esc(S.address || "")}${S.address && ids ? " · " : ""}${ids}</p>` : ""}</div>
       <div class="rs-medal"><small>জিপিএ</small><b>${bnNum(c.gpa.toFixed(2))}</b><i>${c.grade}</i></div>
     </header>

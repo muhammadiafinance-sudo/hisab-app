@@ -1,7 +1,7 @@
 // Teacher / staff information sheet ("শিক্ষক/কর্মচারী তথ্য ছক") — admin only.
 // Stored in the private "staffRecords" collection (document id = the teacher's id),
 // never in the public "teachers" collection. Scanned documents use private uploads.
-import { $, $$, esc, bnNum, fmtDate, toast, modal, icon, downloadFile, toCSV, LOGO_SVG } from "./common.js";
+import { $, $$, esc, bnNum, fmtDate, toast, modal, icon, downloadFile, toCSV, LOGO_SVG, logoHtml } from "./common.js";
 import * as store from "./store.js";
 
 export const STAFF_FIELDS = [
@@ -197,7 +197,7 @@ export async function printStaffForms(items, S) {
     const e = rec.edu || {}, cell = k => `${esc(e[k]?.degree || "")}`, res = k => `${esc(e[k]?.result || "")}`;
     const docs = [...STAFF_DOCS, ...staffExtras(rec).filter(([k]) => (rec?.docs?.[k] || []).length)].map(([k, label]) => { label = docLabel(rec, k, label); const n = (rec.docs?.[k] || []).length; return `<li><span class="box ${n ? "on" : ""}">${n ? '<svg viewBox="0 0 24 24" width="3mm" height="3mm"><path d="M5 12l5 5L20 7" fill="none" stroke="#fff" stroke-width="3.5"/></svg>' : ""}</span>${esc(label)}${n > 1 ? ` <small>(${bnNum(n)}টি ফাইল)</small>` : ""}</li>`; }).join("");
     return `<section class="page"><div class="sheet">
-      <header><div class="logo">${LOGO_SVG}</div><div class="org"><h1>${esc(S.nameBn)}</h1><p>${esc(S.nameEn)}</p>${S.address || S.eiin ? `<p class="addr">${esc(S.address || "")}${S.address && S.eiin ? " · " : ""}${S.eiin ? "EIIN: " + esc(S.eiin) : ""}</p>` : ""}</div>
+      <header><div class="logo">${logoHtml(S)}</div><div class="org"><h1>${esc(S.nameBn)}</h1><p>${esc(S.nameEn)}</p>${S.address || S.eiin ? `<p class="addr">${esc(S.address || "")}${S.address && S.eiin ? " · " : ""}${S.eiin ? "EIIN: " + esc(S.eiin) : ""}</p>` : ""}</div>
         <div class="photo">${photos[i] ? `<img src="${esc(photos[i])}" alt="">` : "ছবি"}</div></header>
       <h2 class="title">শিক্ষক/কর্মচারী তথ্য ছক</h2>
       <table class="info">${rows}</table>
