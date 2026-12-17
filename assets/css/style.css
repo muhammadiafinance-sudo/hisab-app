@@ -225,12 +225,28 @@ html.menu-open body::after { content: ""; position: fixed; inset: 0; z-index: 40
 .hero { position: relative; overflow: hidden; color: var(--text); background: var(--paper); isolation: isolate; }
 .hero::before { content: ""; position: absolute; inset: 0; z-index: -1; background: radial-gradient(60% 80% at 92% 0%, rgba(232, 183, 66, .14), transparent 60%), radial-gradient(44% 60% at 0% 100%, rgba(78, 161, 211, .10), transparent 70%); }
 .hero-bg { position: absolute; inset: 0; z-index: -1; }
-.bg-img { position: absolute; inset: 0; background-size: cover; background-position: center; opacity: 0; transform: scale(1.04); transition: opacity .8s ease, transform 9s ease-out; }
-.bg-img.on { opacity: 1; transform: scale(1); }
+.bg-img { position: absolute; inset: 0; background-size: cover; background-position: center; opacity: 0; transform: scale(1); transition: opacity 1s ease; }
+.bg-img.on { opacity: 1; animation: kenburns 9s ease-out both; }
+@keyframes kenburns { from { transform: scale(1); } to { transform: scale(1.12); } }
+/* Full-image hero: the photo stays fully visible; a soft dark wash only where the
+   text sits keeps it readable, and the text turns white over the image. */
 .hero.has-photo .hero-bg::after { content: ""; position: absolute; inset: 0;
-  background: linear-gradient(90deg, var(--paper) 0%, var(--paper) 44%, rgba(251, 250, 246, .45) 62%, rgba(251, 250, 246, 0) 80%); }
-/* no warm glow over the photo so it stays crisp on the right */
+  background: linear-gradient(90deg, rgba(4, 31, 61, .82) 0%, rgba(5, 46, 89, .58) 38%, rgba(5, 46, 89, .26) 68%, rgba(5, 46, 89, .12) 100%),
+              linear-gradient(0deg, rgba(4, 31, 61, .55) 0%, transparent 42%); }
 .hero.has-photo::before { background: none; }
+.hero.has-photo h1, .hero.has-photo .hero-title { color: #fff; }
+.hero.has-photo h1 span, .hero.has-photo .hero-title span { color: var(--gold); }
+.hero.has-photo .hero-sub { color: rgba(255, 255, 255, .9); }
+.hero.has-photo .hero-badge { color: rgba(255, 255, 255, .82); }
+.hero.has-photo .countdown div { background: rgba(255, 255, 255, .08); border-color: rgba(255, 255, 255, .2); }
+.hero.has-photo .countdown b { color: #fff; }
+.hero.has-photo .countdown span { color: rgba(255, 255, 255, .72); }
+.hero.has-photo .btn-outline { color: #fff; border-color: rgba(255, 255, 255, .55); }
+.hero.has-photo .btn-outline:hover { background: #fff; border-color: #fff; color: var(--navy); }
+.hero.has-photo .dots button { background: rgba(255, 255, 255, .42); }
+.hero.has-photo .dots button.active { background: var(--gold); }
+.hero.has-photo .arrows button { border-color: rgba(255, 255, 255, .45); color: #fff; background: transparent; }
+.hero.has-photo .arrows button:hover { background: #fff; border-color: #fff; color: var(--navy); }
 .hero-in { position: relative; display: grid; grid-template-columns: minmax(0, 1fr); align-content: center; gap: 36px; min-height: clamp(540px, 74vh, 680px); padding: 72px 0 128px; }
 .hero-slides { display: grid; max-width: 720px; }
 .hero-slide { grid-area: 1 / 1; align-self: center; opacity: 0; transform: translateY(8px); visibility: hidden; pointer-events: none; transition: opacity .25s ease, transform .25s ease, visibility 0s .25s; }
@@ -259,7 +275,7 @@ html.menu-open body::after { content: ""; position: fixed; inset: 0; z-index: 40
 .countdown.sm b { font-size: 1.3rem; }
 @media (max-width: 760px) {
   .hero-in { min-height: 0; padding: 48px 0 140px; gap: 24px; }
-  .hero.has-photo .hero-bg::after { background: linear-gradient(180deg, var(--paper) 0%, var(--paper) 50%, rgba(251, 250, 246, .78) 100%); }
+  .hero.has-photo .hero-bg::after { background: linear-gradient(180deg, rgba(4, 31, 61, .46) 0%, rgba(5, 46, 89, .42) 42%, rgba(4, 31, 61, .72) 100%); }
   .hero-controls { bottom: 104px; }
   .hero-sub { margin-bottom: 26px; }
   .hero .btn-row .btn { flex: 1 1 auto; }
