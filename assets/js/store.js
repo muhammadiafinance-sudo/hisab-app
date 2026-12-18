@@ -432,14 +432,17 @@ export async function privateImageSrc(ref) {
   return "";
 }
 
-export async function upload(file, folder = "files") {
+export async function upload(file, folder = "files", opts = {}) {
   await ready;
   const isImg = /^image\/(jpeg|png|webp)$/.test(file.type);
   const maxDim = folder === "students" || folder === "people" ? 480 : folder === "settings" ? 1600 : 1280;
+  // Logos etc.: keep the original PNG/WebP (so transparency survives) when it is small
+  // enough; otherwise images are compressed to JPEG as usual.
+  const keep = opts.keepType && /^image\/(png|webp)$/.test(file.type) && file.size <= 480 * 1024;
   if (!isImg) checkFileSize(file);
   if (MODE === "api") {
     const fd = new FormData();
-    if (isImg) fd.append("file", dataUrlToBlob(await compressImage(file, maxDim)), jpgName(file));
+    if (isImg && !keep) fd.append("file", dataUrlToBlob(await compressImage(file, maxDim)), jpgName(file));
     else fd.append("file", file);
     fd.append("folder", folder);
     const r = await fetch(API_URL + "?a=upload", { method: "POST", body: fd, credentials: "same-origin", headers: csrf ? { "X-CSRF-Token": csrf } : {} });
@@ -450,6 +453,7 @@ export async function upload(file, folder = "files") {
   if (MODE === "firebase") {
     // Photos are kept inside the record itself as a compressed image, so they work on the
     // free Firebase plan (Cloud Storage needs the paid Blaze plan).
+    if (keep) return await new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(r.result); r.onerror = rej; r.readAsDataURL(file); });
     if (isImg) return compressImage(file, maxDim);
     // Other files (PDF, Word, Excel…): kept in Firestore in pieces and opened through
     // file.html, so attachments also work without Cloud Storage.
