@@ -209,6 +209,44 @@ export const logoHtml = (S, cls = "logo") => {
   return u ? `<img class="${cls} logo-img" src="${esc(u)}" alt="">` : LOGO_SVG;
 };
 
+/** Auto-refresh when a new version is deployed.
+ *  Each page carries <meta name="app-ver">; /version.json holds the deployed value.
+ *  When they differ we reload once — but if the visitor is typing in a form we
+ *  show a small "refresh" bar instead, so their input is never lost. */
+export function watchVersion() {
+  const meta = document.querySelector('meta[name="app-ver"]');
+  const loaded = meta && meta.content;
+  if (!loaded) return;
+  let done = false;
+  const typing = () => {
+    const a = document.activeElement;
+    if (a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName) && a.type !== "search") return true;
+    return [...document.querySelectorAll("form input, form textarea")].some(el =>
+      !["hidden", "search", "checkbox", "radio", "file", "submit", "button"].includes(el.type) && (el.value || "").trim() !== "");
+  };
+  const apply = () => {
+    if (done) return;
+    if (!typing()) { done = true; location.reload(); return; }
+    if (document.getElementById("verBar")) return;       // bar already shown
+    const b = document.createElement("button");
+    b.id = "verBar"; b.type = "button"; b.className = "ver-bar";
+    b.textContent = getLang() === "en" ? "The site has been updated — tap to refresh" : "সাইট আপডেট হয়েছে — রিফ্রেশ করতে চাপুন";
+    b.onclick = () => { done = true; location.reload(); };
+    document.body.appendChild(b);
+  };
+  const check = async () => {
+    try {
+      const r = await fetch("/version.json?t=" + Date.now(), { cache: "no-store" });
+      if (!r.ok) return;
+      const j = await r.json();
+      if (j && j.v && j.v !== loaded) apply();
+    } catch { /* offline or not deployed yet — ignore */ }
+  };
+  document.addEventListener("visibilitychange", () => { if (!document.hidden) check(); });
+  setInterval(check, 5 * 60 * 1000);
+  setTimeout(check, 30000);
+}
+
 // ---------------------------------------------------------------- Icons (24px line icons, stroke = currentColor)
 const ICONS = {
   link: "M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7",

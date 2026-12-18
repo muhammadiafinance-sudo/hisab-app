@@ -1,6 +1,6 @@
 // Admin portal
 import { ADM_REQ_FIELDS, admRequired } from "./common.js";
-import { $, $$, esc, safeUrl, bnNum, fmtDate, CLASSES, GROUPS, EXAMS, NOTICE_CATS, DEFAULT_SUBJECTS, subjectsFor, normSubject, defaultPass, computeResult, toast, modal, avatar, downloadFile, toCSV, parseCSV, LOGO_SVG, logoHtml, icon, hydrateIcons, emptyState, BANKS, RELATIONS, onStipend, joinAddress } from "./common.js";
+import { $, $$, esc, safeUrl, bnNum, fmtDate, CLASSES, GROUPS, EXAMS, NOTICE_CATS, DEFAULT_SUBJECTS, subjectsFor, normSubject, defaultPass, computeResult, toast, modal, avatar, downloadFile, toCSV, parseCSV, LOGO_SVG, logoHtml, icon, hydrateIcons, emptyState, watchVersion, BANKS, RELATIONS, onStipend, joinAddress } from "./common.js";
 import * as store from "./store.js";
 import { screenSheet, printSheets } from "./marksheet.js";
 import { certificatesView } from "./certificates.js";
@@ -98,6 +98,7 @@ const statusBadge = s => { const x = STATUS[s] || [s, "warn"]; return `<span cla
   });
   $("#logoutBtn").addEventListener("click", () => store.logout());
   setupShell();
+  watchVersion();
 
   try {
     await store.onAuth(onUser);

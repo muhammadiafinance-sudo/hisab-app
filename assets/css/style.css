@@ -783,6 +783,9 @@ html[lang="bn"] .fs > legend::before { content: counter(fs, bengali); }
 .to-top { position: fixed; right: 18px; bottom: 18px; z-index: 60; display: grid; place-items: center; width: 44px; height: 44px; border: 1px solid var(--line); border-radius: 50%; background: var(--bg); color: var(--navy); box-shadow: var(--shadow-md); cursor: pointer; opacity: 0; transform: translateY(12px); pointer-events: none; transition: opacity .25s, transform .25s, background-color .15s, color .15s; }
 .to-top .ic { transform: rotate(-90deg); width: 20px; height: 20px; }
 .to-top.show { opacity: 1; transform: none; pointer-events: auto; }
+.ver-bar { position: fixed; left: 50%; bottom: 18px; transform: translateX(-50%); z-index: 90; display: inline-flex; align-items: center; gap: 8px; max-width: calc(100% - 32px); padding: 11px 20px; font: 600 .92rem var(--font-bn); color: #fff; background: var(--navy); border: 0; border-radius: 999px; box-shadow: var(--shadow-lg); cursor: pointer; animation: rise .25s ease-out; }
+.ver-bar::before { content: ""; width: 9px; height: 9px; border-radius: 50%; background: var(--gold); flex: none; }
+.ver-bar:hover { background: var(--royal); }
 .to-top:hover { background: var(--navy); color: #fff; }
 .nf { padding-block: 24px; }
 .big404 { margin: 0 0 8px; font-size: clamp(4.5rem, 12vw, 7rem); font-weight: 700; color: var(--gold); line-height: 1; letter-spacing: -.04em; }
