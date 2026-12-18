@@ -844,6 +844,26 @@ function cleanupOldServiceWorkers() {
 // ---------------------------------------------------------------- Boot
 /** Settings as shown in English: the admin's English text if given, otherwise the
  *  English default when the Bangla text is still the default, otherwise the Bangla text. */
+/** Re-apply the logo, tab icon and names to the header & footer from the current S. */
+function applyBranding() {
+  const markup = logoHtml(S);
+  $$('#site-header .brand .logo, #site-footer .brand .logo').forEach(el => { el.outerHTML = markup; });
+  const u = safeUrl(S.logo); if (u) { const fav = document.querySelector('link[rel="icon"]'); if (fav) fav.href = u; }
+  $$('[data-s="nameBn"]').forEach(e => { if (e.textContent !== S.nameBn) e.textContent = S.nameBn; });
+  $$('[data-s="nameEn"]').forEach(e => { if (e.textContent !== S.nameEn) e.textContent = S.nameEn; });
+}
+/** Public pages cache settings for speed; a returning device can show an old logo/name.
+ *  Fetch the live copy once and update the branding if it changed. */
+async function revalidateBranding() {
+  try {
+    const fresh = await store.get("settings", "main");
+    if (!fresh) return;
+    const merged = { ...DEFAULT_SETTINGS, ...fresh }; delete merged.id;
+    if ((merged.logo || "") === (S.logo || "") && merged.nameBn === S.nameBn && merged.nameEn === S.nameEn) return;
+    S = isEn() ? englishSettings(merged) : merged;
+    applyBranding();
+  } catch { }
+}
 function englishSettings(s) {
   const out = { ...s };
   for (const k of ["slogan", "principalTitle", "principalMessage", "about", "mission", "vision", "admissionInfo", "history", "address", "principalName", "noticeTicker"]) {
@@ -868,6 +888,7 @@ initLang();
   setupReveal();
   backToTop();
   watchVersion();
+  revalidateBranding();
   cleanupOldServiceWorkers(); prefetchOnIntent();
   try { await pages[page]?.(); } catch (e) { console.error(e); }
   applyLang(); // re-apply language after dynamic content

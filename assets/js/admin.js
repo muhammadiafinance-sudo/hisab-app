@@ -258,7 +258,7 @@ function bindFileFields(form, folder) {
     const prev = $(`[data-prev="${n}"]`, form), save = form.querySelector("[type=submit]");
     prev.innerHTML = `<span class="muted">আপলোড হচ্ছে…</span>`; if (save) save.disabled = true;
     try {
-      const url = await store.upload(file, folder);
+      const url = await store.upload(file, folder, { keepType: n === "logo" });
       form.elements[n].value = url; $(`[data-urlfor="${n}"]`, form).value = url.startsWith("data:") ? "" : url;
       prev.innerHTML = (file.type.startsWith("image/") ? `<img src="${esc(url)}" alt="">` : `<span>${icon("check", "sm")}${esc(file.name)}</span>`) + ` <button type="button" class="linkish" data-clear="${n}">সরান</button>`;
     } catch (err) { prev.innerHTML = ""; toast("আপলোড ব্যর্থ: " + err.message, "err"); }
