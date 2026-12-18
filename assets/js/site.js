@@ -1,5 +1,5 @@
 // Public website: shared layout + page-specific behaviour.
-import { pageUrl, $, $$, esc, safeUrl, bnNum, fmtDate, CLASSES, GROUPS, BANKS, RELATIONS, joinAddress, EXAMS, NOTICE_CATS, computeResult, ADM_REQ_FIELDS, admRequired, toast, modal, avatar, LOGO_SVG, icon, hydrateIcons, monthShort, logoHtml } from "./common.js";
+import { pageUrl, $, $$, esc, safeUrl, bnNum, fmtDate, CLASSES, GROUPS, BANKS, RELATIONS, joinAddress, EXAMS, NOTICE_CATS, computeResult, ADM_REQ_FIELDS, admRequired, toast, modal, avatar, LOGO_SVG, icon, hydrateIcons, monthShort, logoHtml, watchVersion } from "./common.js";
 import { initLang, setLang, isEn, translatePage, tr, L } from "./i18n.js";
 import { DEFAULT_SETTINGS, DEFAULT_SETTINGS_EN } from "./config.js";
 import * as store from "./store.js";
@@ -867,6 +867,7 @@ initLang();
   ticker();
   setupReveal();
   backToTop();
+  watchVersion();
   cleanupOldServiceWorkers(); prefetchOnIntent();
   try { await pages[page]?.(); } catch (e) { console.error(e); }
   applyLang(); // re-apply language after dynamic content
